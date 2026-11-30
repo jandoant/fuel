@@ -1,12 +1,13 @@
 package dev.jandoant.fuel.ui.myfoods
 
+import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.FoodSource
 import dev.jandoant.fuel.core.domain.Portion
 import dev.jandoant.fuel.core.model.Nutrient
 import dev.jandoant.fuel.core.model.Nutrients
 import dev.jandoant.fuel.core.model.ServingUnit
-import java.time.Instant
+import kotlin.time.Instant
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
@@ -14,7 +15,7 @@ class MyFoodsListsTest {
     private val g = ServingUnit.grams(1, isDefault = true)
     private fun food(id: Long, name: String, source: FoodSource, fav: Boolean = false, edited: Boolean = false, created: Long = 0) =
         Food(id, name, null, null, source, Nutrients.of(Nutrient.ENERGY to 100.0),
-            if (edited) Nutrients.of(Nutrient.FIBER to 2.0) else Nutrients.ZERO, fav, listOf(g), createdAt = Instant.ofEpochSecond(created))
+            if (edited) Nutrients.of(Nutrient.FIBER to 2.0) else Nutrients.ZERO, fav, listOf(g), createdAt = Instant.fromEpochSeconds(created))
 
     private val skyr = food(1, "Skyr", FoodSource.OPEN_FOOD_FACTS, fav = true)
     private val oats = food(2, "Oats", FoodSource.OPEN_FOOD_FACTS, edited = true)

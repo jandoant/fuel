@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data.healthconnect
 
+import dev.jandoant.fuel.core.time.*
 import android.content.Context
 import android.util.Log
 import androidx.datastore.core.DataStore
@@ -38,7 +39,8 @@ import dev.jandoant.fuel.data.db.MeasurementEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.time.Instant
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toJavaLocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.Period
@@ -216,7 +218,7 @@ class HealthConnectGateway(
     suspend fun writeEaten(entry: PlanEntry, slotName: String?) {
         if (!grantedPermissions().contains(WRITE_NUTRITION)) return
         val z = zone()
-        val start = LocalDateTime.of(entry.date, mealTime(entry.slotId)).atZone(z)
+        val start = LocalDateTime.of(entry.date.toJavaLocalDate(), mealTime(entry.slotId)).atZone(z)
         val end = start.plusMinutes(15)
         val n = entry.nutrients
         fun mass(nutrient: Nutrient, factorToGrams: Double): Mass? =

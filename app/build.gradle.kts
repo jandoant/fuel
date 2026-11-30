@@ -47,6 +47,13 @@ android {
     }
 }
 
+// kotlin.time.Instant / Clock come from the multiplatform core-model (milestone S1).
+kotlin {
+    compilerOptions {
+        optIn.add("kotlin.time.ExperimentalTime")
+    }
+}
+
 dependencies {
     implementation(project(":core-model"))
     implementation(project(":core-data"))

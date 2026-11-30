@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data.settings
 
+import dev.jandoant.fuel.core.time.*
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.MutablePreferences
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** Everything the user can configure (PRD §5.1 Settings). Starting maintenance lives on the phase. */
 @Serializable

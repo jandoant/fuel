@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data.repo
 
+import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.core.domain.Estimates
 import dev.jandoant.fuel.core.domain.GarminDay
 import dev.jandoant.fuel.core.domain.Measurement
@@ -44,8 +45,9 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.LocalDate
+import kotlin.time.Instant
+import kotlinx.datetime.toKotlinLocalDateTime
+import kotlinx.datetime.LocalDate
 import java.time.ZoneId
 
 /** Planned and eaten totals of one day. [eaten] is null on days without a food log (never 0 kcal). */
@@ -214,7 +216,7 @@ class ModelRepository(
         val tz = zone()
 
         val weights = inp.measurements.filter { it.type == MeasurementType.WEIGHT }
-        val readings = weights.map { WeightReading(it.time.atZone(tz).toLocalDateTime(), it.value) }
+        val readings = weights.map { WeightReading(it.time.atZone(tz).toLocalDateTime().toKotlinLocalDateTime(), it.value) }
         val daily = TrendWeight.dailyWeights(readings)
         val trendAll = TrendWeight.smooth(daily, defaults.trendAlphaPerDay)
         val intake = inp.days.values.filter { it.eaten != null && it.date.isBefore(today) }.associate { it.date to it.eaten!!.kcal.toDouble() }
@@ -223,7 +225,7 @@ class ModelRepository(
         val run = TargetsEngine.run(readings, intake, ModelSettings(start, phase.startingMaintenanceKcal, s.goal, defaults, s.schedule(start)), today, intakeSd)
 
         fun bandSeries(type: MeasurementType) = CompositionTrend.smooth(
-            TrendWeight.dailyWeights(inp.measurements.filter { it.type == type }.map { WeightReading(it.time.atZone(tz).toLocalDateTime(), it.value) }),
+            TrendWeight.dailyWeights(inp.measurements.filter { it.type == type }.map { WeightReading(it.time.atZone(tz).toLocalDateTime().toKotlinLocalDateTime(), it.value) }),
             defaults.trendAlphaPerDay,
         )
         val fat = bandSeries(MeasurementType.BODY_FAT)

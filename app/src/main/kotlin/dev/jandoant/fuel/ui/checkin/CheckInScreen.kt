@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.checkin
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,9 +78,8 @@ import dev.jandoant.fuel.ui.nav.Navigator
 import dev.jandoant.fuel.ui.nav.appContainer
 import dev.jandoant.fuel.ui.theme.FuelColors
 import dev.jandoant.fuel.ui.theme.FuelType
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -362,7 +362,7 @@ private fun ColumnScope.Review(c: CheckInResult, m: ModelState) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(FuelColors.Line))
         Spacer(Modifier.height(10.dp))
         val cycleStart = c.nextCheckIn.minusDays(14)
-        CycleProgress(ChronoUnit.DAYS.between(cycleStart, c.date).toInt().coerceIn(0, 14), m.run.schedule.weekType(cycleStart))
+        CycleProgress(daysBetween(cycleStart, c.date).toInt().coerceIn(0, 14), m.run.schedule.weekType(cycleStart))
         Spacer(Modifier.height(6.dp))
         Text(buildAnnotatedString {
             append("No target change today. Keep ")
@@ -579,7 +579,7 @@ private fun WeightChart(c: CheckInResult, m: ModelState) {
         val l = 30 * dp; val top = 16 * dp; val bottom = size.height - 18 * dp
         val w = size.width - l
         val dayW = w / 28f
-        val x = { d: LocalDate -> l + (ChronoUnit.DAYS.between(from, d) + 0.5f) * dayW }
+        val x = { d: LocalDate -> l + (daysBetween(from, d) + 0.5f) * dayW }
         val y = { v: Double -> (top + (hi - v) / (hi - lo) * (bottom - top)).toFloat() }
         var k = 0
         while (k < 28) {

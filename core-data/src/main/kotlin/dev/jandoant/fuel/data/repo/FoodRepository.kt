@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data.repo
 
+import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.FoodSource
 import dev.jandoant.fuel.core.domain.Portion
@@ -31,8 +32,8 @@ fun FoodEntity.toDomain(units: List<ServingUnitEntity>) = Food(
     overrides = DbJson.decode(overridesJson),
     favourite = favourite,
     units = units.sortedBy { it.sortOrder }.map { it.toDomain() }.ifEmpty { listOf(ServingUnit.grams(isDefault = true)) },
-    lastUsed = lastUsedAt?.let { java.time.Instant.ofEpochMilli(it) },
-    createdAt = java.time.Instant.ofEpochMilli(createdAt),
+    lastUsed = lastUsedAt?.let { kotlin.time.Instant.fromEpochMilliseconds(it) },
+    createdAt = kotlin.time.Instant.fromEpochMilliseconds(createdAt),
 )
 
 /** A unit draft before it has an id (creating foods, adding units). */

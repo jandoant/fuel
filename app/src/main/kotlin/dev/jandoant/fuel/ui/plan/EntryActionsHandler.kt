@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.plan
 
+import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.UiMessages
 import dev.jandoant.fuel.core.domain.PlanEntry
 import dev.jandoant.fuel.core.domain.Portion
@@ -10,7 +11,7 @@ import dev.jandoant.fuel.ui.components.EntryActions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /**
  * Shared implementation of [EntryActions] for every screen that shows plan entries. Navigation-type actions

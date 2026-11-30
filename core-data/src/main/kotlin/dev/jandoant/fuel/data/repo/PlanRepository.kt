@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data.repo
 
+import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.core.domain.EntryKind
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.MealSlot
@@ -18,7 +19,7 @@ import dev.jandoant.fuel.data.db.toEntity
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** Receives every change to eaten entries so Health Connect can mirror them (PRD §4.2). */
 interface EatenEntrySink {

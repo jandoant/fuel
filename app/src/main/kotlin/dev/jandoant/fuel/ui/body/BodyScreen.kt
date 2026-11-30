@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.body
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,7 +55,7 @@ import dev.jandoant.fuel.ui.nav.Navigator
 import dev.jandoant.fuel.ui.nav.appContainer
 import dev.jandoant.fuel.ui.theme.FuelColors
 import dev.jandoant.fuel.ui.theme.FuelType
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale

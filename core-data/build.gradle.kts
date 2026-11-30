@@ -28,6 +28,13 @@ room {
     schemaDirectory("$projectDir/schemas")
 }
 
+// kotlin.time.Instant / Clock come from the multiplatform core-model (milestone S1).
+kotlin {
+    compilerOptions {
+        optIn.add("kotlin.time.ExperimentalTime")
+    }
+}
+
 dependencies {
     api(project(":core-model"))
     implementation(libs.androidx.core.ktx)

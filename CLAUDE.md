@@ -15,6 +15,8 @@ A native Android app for one person (Jan) that combines smart-scale data with me
 - minSdk/targetSdk: Android 17 (Pixel). No backwards compatibility work needed.
 - Single activity, Compose Navigation, MVVM with immutable UI state.
 - Keep **all nutrition/energy maths in a pure Kotlin module** (`domain/` or `:core-model`) with JUnit tests — no Android dependencies there.
+  - `:core-model` is Kotlin Multiplatform (JVM + wasmJs, decision #53): use kotlinx-datetime / `kotlin.time`, never java.* APIs, in `src/commonMain`.
+- Multi-device work (sync, web app, Chrome extension) follows `docs/multi-device-plan.md`, milestones S1–S6.
 - Custom Compose theme from `docs/design-system.md`; do not ship the stock Material look.
 - English UI strings in `strings.xml`; `app_name` = "Fuel".
 - Application id / namespace: `dev.jandoant.fuel` (never change it).

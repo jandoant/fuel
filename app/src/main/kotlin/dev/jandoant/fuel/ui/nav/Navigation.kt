@@ -1,5 +1,7 @@
 package dev.jandoant.fuel.ui.nav
 
+import dev.jandoant.fuel.core.time.*
+import kotlinx.datetime.toKotlinLocalTime
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,7 +86,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.Instant
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -184,7 +186,7 @@ fun FuelRoot(quickAdd: StateFlow<QuickAddLaunch?> = MutableStateFlow(null), onQu
         snapshotFlow { nav.currentBackStackEntry }.first { it != null } // graph is set
         val slots = container.plan.slots.first()
         val slotId = launch.slotId?.takeIf { id -> slots.any { it.id == id && it.enabled } }
-            ?: SlotForTime.pick(LocalTime.now(), slots)?.id
+            ?: SlotForTime.pick(LocalTime.now().toKotlinLocalTime(), slots)?.id
             ?: MealSlot.SNACKS
         nav.navigate(AddFoodRoute(AddTarget.PLAN, LocalDate.now().toEpochDay(), slotId, voice = launch.voice, foodId = launch.foodId)) {
             popUpTo(TodayRoute)

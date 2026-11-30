@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.trends
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,7 +46,7 @@ import dev.jandoant.fuel.ui.nav.Navigator
 import dev.jandoant.fuel.ui.nav.appContainer
 import dev.jandoant.fuel.ui.theme.FuelColors
 import dev.jandoant.fuel.ui.theme.FuelType
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 

@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.plan
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,10 +85,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.DayOfWeek
-import java.time.LocalDate
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 data class WeekDay(val date: LocalDate, val summary: DaySummary)
@@ -108,7 +108,7 @@ class PlanViewModel(private val c: AppContainer, initial: LocalDate?, onAddIngre
     val expanded = MutableStateFlow<Long?>(null)
     val actions = EntryActionsHandler(c.plan, c.messages, viewModelScope) { onAddIngredient(it.id) }
 
-    private val weekStart = selected.map { it.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }.distinctUntilChanged()
+    private val weekStart = selected.map { it.previousOrSame(DayOfWeek.MONDAY) }.distinctUntilChanged()
 
     val state: StateFlow<PlanUiState?> = weekStart.flatMapLatest { ws ->
         combine(c.plan.observeRange(ws, ws.plusDays(6)), c.plan.slots, c.model.state, selected, c.recipes.all) { entries, slots, model, sel, recipes ->

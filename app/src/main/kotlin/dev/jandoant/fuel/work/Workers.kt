@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.work
 
+import dev.jandoant.fuel.core.time.*
 import android.content.Context
 import android.util.Log
 import androidx.work.Constraints
@@ -14,7 +15,7 @@ import androidx.work.WorkerParameters
 import dev.jandoant.fuel.FuelApp
 import dev.jandoant.fuel.data.healthconnect.HcAvailability
 import java.time.Duration
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
