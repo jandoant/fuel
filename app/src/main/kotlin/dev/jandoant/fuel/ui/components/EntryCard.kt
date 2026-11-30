@@ -216,7 +216,7 @@ fun MealTimelineSection(
     slot: MealSlot,
     entries: List<PlanEntry>,
     expandedId: String?,
-    onExpand: (Long) -> Unit,
+    onExpand: (String) -> Unit,
     actions: EntryActions,
     onAdd: () -> Unit,
     showCheckboxes: Boolean,

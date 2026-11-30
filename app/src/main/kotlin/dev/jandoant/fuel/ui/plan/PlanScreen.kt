@@ -103,7 +103,7 @@ data class PlanUiState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class PlanViewModel(private val c: AppContainer, initial: LocalDate?, onAddIngredient: (Long) -> Unit) : ViewModel() {
+class PlanViewModel(private val c: AppContainer, initial: LocalDate?, onAddIngredient: (String) -> Unit) : ViewModel() {
     val selected = MutableStateFlow(initial ?: LocalDate.now())
     val expanded = MutableStateFlow<String?>(null)
     val actions = EntryActionsHandler(c.plan, c.messages, viewModelScope) { onAddIngredient(it.id) }

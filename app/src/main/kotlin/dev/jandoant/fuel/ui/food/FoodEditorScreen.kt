@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 class FoodEditorViewModel(private val c: AppContainer, private val route: FoodEditorRoute) : ViewModel() {
     suspend fun load() = if (route.foodId.isNotEmpty()) c.foods.get(route.foodId) else null
 
-    fun save(name: String, brand: String, values: Map<Nutrient, Double>, unitName: String, unitGrams: Double?, onDone: (Long) -> Unit) =
+    fun save(name: String, brand: String, values: Map<Nutrient, Double>, unitName: String, unitGrams: Double?, onDone: (String) -> Unit) =
         viewModelScope.launch {
             val n = Nutrients(values)
             val id = if (route.foodId.isNotEmpty()) {

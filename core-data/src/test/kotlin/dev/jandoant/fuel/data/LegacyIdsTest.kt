@@ -8,7 +8,7 @@ import dev.jandoant.fuel.data.db.DbJson
 import dev.jandoant.fuel.data.db.SyncSchema
 import dev.jandoant.fuel.data.healthconnect.HealthConnectGateway
 import kotlinx.serialization.serializer
-import kotlin.test.Test
+import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 

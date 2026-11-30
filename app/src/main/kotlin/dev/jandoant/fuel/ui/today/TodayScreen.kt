@@ -93,7 +93,7 @@ data class TodayUiState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class TodayViewModel(c: AppContainer, onAddIngredient: (Long) -> Unit) : ViewModel() {
+class TodayViewModel(c: AppContainer, onAddIngredient: (String) -> Unit) : ViewModel() {
     val actions = EntryActionsHandler(c.plan, c.messages, viewModelScope) { onAddIngredient(it.id) }
     val expanded = MutableStateFlow<String?>(null)
 

@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 
 class RecipesViewModel(private val c: AppContainer) : ViewModel() {
     val recipes = c.recipes.all.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-    fun create(onCreated: (Long) -> Unit) = viewModelScope.launch { onCreated(c.recipes.create("New recipe")) }
+    fun create(onCreated: (String) -> Unit) = viewModelScope.launch { onCreated(c.recipes.create("New recipe")) }
 }
 
 private val FILTERS = listOf("All", "Favorites") + RecipeTag.entries.map { it.label }

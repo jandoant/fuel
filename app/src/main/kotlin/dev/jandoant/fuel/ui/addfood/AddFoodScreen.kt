@@ -227,7 +227,7 @@ private fun FoodRow(item: FoodItem, onOpen: () -> Unit, onAdd: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddSheetView(vm: AddFoodViewModel, s: AddFoodUiState, onFillIn: (Long) -> Unit) {
+private fun AddSheetView(vm: AddFoodViewModel, s: AddFoodUiState, onFillIn: (String) -> Unit) {
     val sheet by vm.sheet.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val sh = sheet ?: return
