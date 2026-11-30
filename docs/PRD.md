@@ -148,7 +148,7 @@ Decision #40: weeks alternate A/B. Every second Sunday (end of a B week) a **cyc
 2. **Plan or execution?** Daily averages planned vs eaten for calories, protein, fat, carbs (vs dynamic zone) and fiber, with "days in range" counts. Diagnosis matrix:
    - Ate on target + rate on target → no change.
    - Ate on target + rate off → **estimate wrong → correct maintenance**.
-   - Ate off target → **execution** → keep maintenance, explain.
+   - Ate off target → **execution** → explain; maintenance still updates from the intake actually logged (decision #36).
 3. **Forecast vs outcome:** each week store a forecast (expected trend change at planned intake); compare with the outcome; show hit history (±0.1 kg).
 4. **What was adapted:** maintenance old → new, target old → new, one-sentence reason (e.g. "60 % of the ~65 kcal/day gap applied").
 5. Composition note (low confidence) — fat vs lean trend over ≥4 weeks.
