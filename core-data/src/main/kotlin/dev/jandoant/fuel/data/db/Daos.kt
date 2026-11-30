@@ -45,6 +45,17 @@ interface FoodDao {
     @Query("SELECT * FROM food WHERE hidden = 0 AND source = 'CUSTOM' ORDER BY name COLLATE NOCASE")
     fun observeCustom(): Flow<List<FoodEntity>>
 
+    /**
+     * Last time each visible food was added to a day: SQLite takes the bare columns from the row with MAX(id), so
+     * unit and amount are those of the latest entry ingredient (ids grow with every add).
+     */
+    @Query(
+        """SELECT ei.foodId AS foodId, ei.unitId AS unitId, ei.amount AS amount, MAX(ei.id) AS ingredientId
+        FROM entry_ingredient ei JOIN food f ON f.id = ei.foodId
+        WHERE f.hidden = 0 GROUP BY ei.foodId ORDER BY ingredientId DESC""",
+    )
+    fun observeLastAdded(): Flow<List<LastAddedRow>>
+
     @Insert suspend fun insert(food: FoodEntity): Long
     @Update suspend fun update(food: FoodEntity)
 
@@ -126,6 +137,8 @@ interface RecipeDao {
 }
 
 data class IdCount(val id: Long, val n: Int)
+
+data class LastAddedRow(val foodId: Long, val unitId: Long, val amount: Double, val ingredientId: Long)
 
 @Dao
 interface PlanDao {

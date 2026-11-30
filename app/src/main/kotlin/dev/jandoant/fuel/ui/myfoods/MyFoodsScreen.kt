@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,9 +33,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.jandoant.fuel.AppContainer
 import dev.jandoant.fuel.core.domain.Food
-import dev.jandoant.fuel.core.domain.FoodSource
 import dev.jandoant.fuel.core.model.Amounts
 import dev.jandoant.fuel.core.model.Nutrients
+import dev.jandoant.fuel.core.model.ServingUnit
+import dev.jandoant.fuel.ui.components.FilterChip
 import dev.jandoant.fuel.ui.components.FoodKindTile
 import dev.jandoant.fuel.ui.components.MacroInline
 import dev.jandoant.fuel.ui.components.MainScreenHeader
@@ -53,35 +55,49 @@ import kotlinx.coroutines.flow.stateIn
 
 class MyFoodsViewModel(c: AppContainer) : ViewModel() {
     val foods = c.foods.visible.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val lastAdded = c.foods.lastAdded.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 }
 
-/** My foods: every cached or self-made food, offline (PRD §4.3). */
+/**
+ * My foods: every cached or self-made food, offline (PRD §4.3). Tabs Recent / Favorites / Food Facts, each with its
+ * own search (fuzzy, only over that tab's items); "Created by you" is a filter chip that works in every tab.
+ */
 @Composable
 fun MyFoodsScreen(nav: Navigator) {
     val vm = fuelViewModel { c -> MyFoodsViewModel(c) }
     val all by vm.foods.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var query by rememberSaveable { mutableStateOf("") }
-    val list = all.filter { f ->
-        (query.isBlank() || f.displayName.contains(query.trim(), true)) && when (tab) {
-            1 -> f.favourite
-            2 -> f.source == FoodSource.CUSTOM
-            else -> true
-        }
-    }
+    val lastAdded by vm.lastAdded.collectAsStateWithLifecycle()
+    var tabIndex by rememberSaveable { mutableIntStateOf(0) }
+    val tab = MyFoodsTab.entries[tabIndex]
+    // Each tab keeps its own search text.
+    val queries = MyFoodsTab.entries.map { t -> rememberSaveable(t.name) { mutableStateOf("") } }
+    var query by queries[tabIndex]
+    var createdByYou by rememberSaveable { mutableStateOf(false) }
+    val list = remember(tab, query, createdByYou, all, lastAdded) { MyFoodsLists.build(tab, query, createdByYou, all, lastAdded) }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { MainScreenHeader("My foods", nav.openDrawer) { SecondaryButton("New product", { nav.go(FoodEditorRoute()) }, emphasized = true) } }
-        item { TextInput(query, { query = it }, "", placeholder = "Search your foods") }
-        item { SegmentedTabs(listOf("All", "Favorites", "Created by you"), tab, { tab = it }) }
-        if (list.isEmpty()) item { Text("Foods you scan, search or create are kept here and work offline.", style = FuelType.Small, color = FuelColors.Muted) }
-        items(list, key = { it.id }) { f -> FoodListRow(f) { nav.go(FoodDetailRoute(f.id)) } }
+        item { SegmentedTabs(MyFoodsTab.entries.map { it.label }, tabIndex, { tabIndex = it }) }
+        item { TextInput(query, { query = it }, "", placeholder = tab.searchHint) }
+        item { Row { FilterChip("Created by you", createdByYou, { createdByYou = !createdByYou }) } }
+        if (list.isEmpty) {
+            val text = when {
+                query.isNotBlank() -> "Nothing in ${tab.label} matches \"${query.trim()}\"."
+                createdByYou -> "No foods you created or edited in ${tab.label}."
+                else -> tab.empty
+            }
+            item { Text(text, style = FuelType.Small, color = FuelColors.Muted) }
+        }
+        items(list.rows, key = { it.food.id }) { r -> FoodListRow(r.food, r.unit, r.amount) { nav.go(FoodDetailRoute(r.food.id)) } }
+        if (list.notAddedYet.isNotEmpty()) {
+            item(key = "not-added") { Text("Not added to a day yet", style = FuelType.Meta, color = FuelColors.Muted, modifier = Modifier.padding(top = 8.dp)) }
+            items(list.notAddedYet, key = { "new-${it.food.id}" }) { r -> FoodListRow(r.food, r.unit, r.amount) { nav.go(FoodDetailRoute(r.food.id)) } }
+        }
     }
 }
 
 @Composable
-fun FoodListRow(f: Food, onClick: () -> Unit) {
-    val u = f.defaultUnit
-    val amount = Amounts.defaultAmount(u)
+fun FoodListRow(f: Food, u: ServingUnit = f.defaultUnit, amount: Double = Amounts.defaultAmount(u), onClick: () -> Unit) {
     val numbers = Nutrients.forGrams(f.per100g, Amounts.grams(amount, u)).macros()
     Row(
         Modifier.fillMaxWidth().clip(FuelShapes.Item).background(FuelColors.Surface).border(1.dp, FuelColors.CardBorder, FuelShapes.Item)

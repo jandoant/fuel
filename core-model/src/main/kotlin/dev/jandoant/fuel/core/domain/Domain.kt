@@ -6,6 +6,7 @@ import dev.jandoant.fuel.core.model.Nutrient
 import dev.jandoant.fuel.core.model.Nutrients
 import dev.jandoant.fuel.core.model.PlannedItem
 import dev.jandoant.fuel.core.model.ServingUnit
+import dev.jandoant.fuel.core.model.UnitSource
 import java.time.Instant
 import java.time.LocalDate
 
@@ -28,6 +29,7 @@ data class Food(
     val favourite: Boolean,
     val units: List<ServingUnit>,
     val lastUsed: Instant? = null,
+    val createdAt: Instant? = null,
 ) {
     val per100g: Nutrients get() = sourcePer100g.overriddenBy(overrides)
     val defaultUnit: ServingUnit get() = units.firstOrNull { it.isDefault } ?: units.firstOrNull { it.isGrams } ?: units.first()
@@ -37,6 +39,13 @@ data class Food(
     val hasEnergy: Boolean get() = per100g.has(Nutrient.ENERGY)
     fun unit(id: Long): ServingUnit = units.firstOrNull { it.id == id } ?: defaultUnit
     val displayName: String get() = if (brand.isNullOrBlank()) name else "$name ($brand)"
+
+    /** An Open Food Facts product the user changed: filled-in or corrected values, or own serving units. */
+    val isEditedByYou: Boolean get() =
+        source == FoodSource.OPEN_FOOD_FACTS && (overrides.values.isNotEmpty() || units.any { it.source == UnitSource.USER })
+
+    /** "Created by you" filter on My foods: own foods plus Open Food Facts products the user changed. */
+    val createdByYou: Boolean get() = source == FoodSource.CUSTOM || isEditedByYou
 }
 
 /** A food at an amount — used by template ingredients, plan-entry ingredients and the add sheet. */
