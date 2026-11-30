@@ -278,7 +278,7 @@ Use the visual language of prototype style **D** (see `docs/design-system.md`): 
 - Comparison against a frozen "original plan" ("+245 kcal vs original plan").
 - Day-by-day targets based on calibrated Garmin activity.
 - Shopping list generation from the plan.
-- Home-screen widget (calories + macros).
+- Home-screen widget showing calories + macros (an "Add food" widget exists, decision #44).
 - Optional cloud sync / desktop view.
 - Contributing missing product data back to Open Food Facts.
 

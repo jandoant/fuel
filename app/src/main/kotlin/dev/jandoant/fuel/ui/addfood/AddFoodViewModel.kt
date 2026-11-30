@@ -121,6 +121,8 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
                     destination.value = "recipe ${r?.name ?: ""} (template)"
                 }
             }
+            // Recent food tapped on the home screen widget: open its portion sheet to confirm the amount.
+            if (route.foodId != 0L) c.foods.get(route.foodId)?.let { open(FoodItem.Single(it)) }
         }
     }
 

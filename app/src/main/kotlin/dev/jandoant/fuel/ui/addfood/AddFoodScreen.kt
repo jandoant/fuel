@@ -33,6 +33,9 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,6 +93,9 @@ fun AddFoodScreen(nav: Navigator, route: AddFoodRoute) {
     val notFound by vm.notFoundBarcode.collectAsStateWithLifecycle()
     LaunchedEffect(done) { if (done) nav.back() }
     val voiceUi = rememberVoiceUi(vm::onVoice)
+    // Opened from the widget's mic: start listening once (not again after rotation or returning to the screen).
+    var voiceStarted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (route.voice && !voiceStarted) { voiceStarted = true; voiceUi.startOrAsk() } }
     val s = state
 
     Column(Modifier.fillMaxSize().testTag("addFood")) {
