@@ -76,7 +76,7 @@ class ComponentsTest {
         val actions = RecordingActions()
         var expanded by mutableStateOf(false)
         val entry = PlanEntry(
-            1, LocalDate.of(2026, 11, 26), "breakfast", EntryKind.RECIPE, "Overnight oats", 7,
+            "1", LocalDate.of(2026, 11, 26), "breakfast", EntryKind.RECIPE, "Overnight oats", "7",
             listOf(Portion("11", food, cup, 1.0)), eaten = false, sortOrder = 0,
             templateSnapshot = listOf(PortionKey("1", "2", 2.0)), // differs → "edited"
         )

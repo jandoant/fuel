@@ -9,7 +9,8 @@ import dev.jandoant.fuel.core.sync.Ids
  * this device's id and `dirty = 1`. A delete leaves a tombstone. While rows from the server are applied
  * (`sync_state.applyingRemote = 1`) the triggers stay quiet.
  *
- * [install] is idempotent and runs every time the database opens.
+ * [install] is idempotent and runs every time the database opens; it recreates the triggers, so a changed trigger
+ * reaches existing databases.
  */
 object SyncSchema {
 
@@ -45,13 +46,19 @@ object SyncSchema {
     }
 
     fun triggers(table: String, idExpr: String): List<String> {
-        fun stamp(event: String, ref: String, deleted: Int) =
-            """CREATE TRIGGER IF NOT EXISTS sync_${table}_$event AFTER ${event.uppercase()} ON `$table` WHEN $GUARD
+        // An upsert, not INSERT OR REPLACE: the conflict clause of the statement that fires a trigger (Room inserts
+        // with OR ABORT) overrides an OR clause inside the trigger, but not an ON CONFLICT upsert.
+        fun stamp(event: String, ref: String, deleted: Int) = listOf(
+            "DROP TRIGGER IF EXISTS sync_${table}_$event",
+            """CREATE TRIGGER sync_${table}_$event AFTER ${event.uppercase()} ON `$table` WHEN $GUARD
                BEGIN
-                 INSERT OR REPLACE INTO sync_meta(tbl, rowId, updatedAt, updatedBy, deleted, dirty)
-                 VALUES ('$table', ${qualify(idExpr, ref)}, $CLOCK, $DEVICE, $deleted, 1);
-               END""".trimIndent()
-        return listOf(stamp("insert", "NEW", 0), stamp("update", "NEW", 0), stamp("delete", "OLD", 1))
+                 INSERT INTO sync_meta(tbl, rowId, updatedAt, updatedBy, deleted, dirty)
+                 VALUES ('$table', ${qualify(idExpr, ref)}, $CLOCK, $DEVICE, $deleted, 1)
+                 ON CONFLICT(tbl, rowId) DO UPDATE SET
+                   updatedAt = excluded.updatedAt, updatedBy = excluded.updatedBy, deleted = excluded.deleted, dirty = 1;
+               END""".trimIndent(),
+        )
+        return stamp("insert", "NEW", 0) + stamp("update", "NEW", 0) + stamp("delete", "OLD", 1)
     }
 
     /** Rows that existed before tracking (the whole history on the phone) count as local changes to upload once. */

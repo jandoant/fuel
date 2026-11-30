@@ -62,8 +62,10 @@ class LegacyIdsTest {
 
     @Test fun `every synced table gets three triggers`() {
         val sql = SyncSchema.triggers("garmin_energy", "CAST(date AS TEXT)")
-        assertEquals(3, sql.size)
-        assertTrue(sql[0].contains("CAST(NEW.date AS TEXT)"), sql[0])
-        assertTrue(sql[2].contains("CAST(OLD.date AS TEXT)") && sql[2].contains(", 1, 1)"), sql[2])
+        val creates = sql.filter { it.startsWith("CREATE TRIGGER") }
+        assertEquals(3, creates.size)
+        assertTrue(creates[0].contains("CAST(NEW.date AS TEXT)"), creates[0])
+        assertTrue(creates[2].contains("CAST(OLD.date AS TEXT)") && creates[2].contains(", 1, 1)"), creates[2])
+        assertTrue(creates.all { "ON CONFLICT(tbl, rowId) DO UPDATE" in it && "OR REPLACE" !in it })
     }
 }
