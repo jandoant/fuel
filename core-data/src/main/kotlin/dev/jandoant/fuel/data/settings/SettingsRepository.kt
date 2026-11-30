@@ -11,18 +11,21 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.jandoant.fuel.core.model.CycleSchedule
 import dev.jandoant.fuel.core.model.GoalRange
 import dev.jandoant.fuel.core.model.MacroSettings
 import dev.jandoant.fuel.core.model.ModelDefaults
+import dev.jandoant.fuel.core.model.WeekType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 
 /** Everything the user can configure (PRD §5.1 Settings). Starting maintenance lives on the phase. */
 @Serializable
 data class UserSettings(
-    val goalLowPct: Double = -0.25,
+    val goalLowPct: Double = -0.2,
     val goalHighPct: Double = -0.5,
     val goalWeightKg: Double? = null,
     val referenceWindowDays: Int = 14,
@@ -31,7 +34,10 @@ data class UserSettings(
     val fatMinGPerKg: Double = 0.5,
     val fatMaxGPerKg: Double = 0.8,
     val fiberMinG: Int = 30,
-    val maxDailyChangeKcal: Double = 50.0,
+    /** Largest change of the daily target at one cycle check-in (decision #40). */
+    val maxChangePerCheckInKcal: Double = 200.0,
+    /** Epoch day of a Monday that starts an A week; null = the week the phase started is an A week. */
+    val aWeekMonday: Long? = null,
     val calorieFloorKcal: Double = 1800.0,
     val garminCalibration: Boolean = false,
     val offCountry: String = "de",
@@ -44,7 +50,7 @@ data class UserSettings(
     val goal: GoalRange get() = GoalRange(goalLowPct, goalHighPct)
 
     fun modelDefaults(): ModelDefaults = ModelDefaults(
-        maxDailyTargetChangeKcal = maxDailyChangeKcal,
+        maxTargetChangePerCheckInKcal = maxChangePerCheckInKcal,
         calorieFloorKcal = calorieFloorKcal,
         macros = MacroSettings(
             proteinGPerKg = proteinMinGPerKg..maxOf(proteinMinGPerKg, proteinMaxGPerKg),
@@ -53,6 +59,13 @@ data class UserSettings(
             referenceWindowDays = referenceWindowDays.takeIf { it in setOf(7, 14, 28) } ?: 14,
         ),
     )
+
+    fun schedule(phaseStart: LocalDate): CycleSchedule =
+        aWeekMonday?.let { CycleSchedule.withWeek(LocalDate.ofEpochDay(it), WeekType.A) } ?: CycleSchedule.withWeek(phaseStart, WeekType.A)
+
+    /** Sets the type of the week that contains [date]. */
+    fun withWeekType(date: LocalDate, type: WeekType): UserSettings =
+        copy(aWeekMonday = CycleSchedule.withWeek(date, type).aWeekMonday.toEpochDay())
 }
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -71,7 +84,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val fMin = doublePreferencesKey("fat_min")
         val fMax = doublePreferencesKey("fat_max")
         val fiber = intPreferencesKey("fiber_min")
-        val maxChange = doublePreferencesKey("max_change")
+        val maxChange = doublePreferencesKey("max_change_per_checkin")
+        val aWeek = longPreferencesKey("a_week_monday")
         val floor = doublePreferencesKey("calorie_floor")
         val garmin = booleanPreferencesKey("garmin")
         val country = stringPreferencesKey("off_country")
@@ -107,7 +121,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             fatMinGPerKg = p[K.fMin] ?: d.fatMinGPerKg,
             fatMaxGPerKg = p[K.fMax] ?: d.fatMaxGPerKg,
             fiberMinG = p[K.fiber] ?: d.fiberMinG,
-            maxDailyChangeKcal = p[K.maxChange] ?: d.maxDailyChangeKcal,
+            maxChangePerCheckInKcal = p[K.maxChange] ?: d.maxChangePerCheckInKcal,
+            aWeekMonday = p[K.aWeek],
             calorieFloorKcal = p[K.floor] ?: d.calorieFloorKcal,
             garminCalibration = p[K.garmin] ?: d.garminCalibration,
             offCountry = p[K.country] ?: d.offCountry,
@@ -129,7 +144,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         p[K.fMin] = s.fatMinGPerKg
         p[K.fMax] = s.fatMaxGPerKg
         p[K.fiber] = s.fiberMinG
-        p[K.maxChange] = s.maxDailyChangeKcal
+        p[K.maxChange] = s.maxChangePerCheckInKcal
+        if (s.aWeekMonday != null) p[K.aWeek] = s.aWeekMonday else p.remove(K.aWeek)
         p[K.floor] = s.calorieFloorKcal
         p[K.garmin] = s.garminCalibration
         p[K.country] = s.offCountry

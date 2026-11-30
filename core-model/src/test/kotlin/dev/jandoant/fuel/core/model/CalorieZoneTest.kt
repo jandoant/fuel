@@ -13,7 +13,7 @@ class CalorieZoneTest {
     }
 
     @Test fun `zone from goal range, target is the midpoint`() {
-        val z = CalorieZoneModel.rawZone(2770.0, 78.4, GoalRange.LOSE_0_25_TO_0_5)
+        val z = CalorieZoneModel.rawZone(2770.0, 78.4, GoalRange(-0.25, -0.5))
         assertEquals(2770.0 - 431.2, z.low, 1e-9)
         assertEquals(2770.0 - 215.6, z.high, 1e-9)
         assertEquals((z.low + z.high) / 2, z.target, 1e-9)
@@ -33,17 +33,17 @@ class CalorieZoneTest {
         assertTrue(a.low > 2700.0)
     }
 
-    @Test fun `daily target change is capped and the zone shifts with it`() {
+    @Test fun `change per check-in is capped at 200 and the zone shifts with it`() {
         val raw = CalorieZone(2200.0, 2400.0, 2300.0)
-        val z = CalorieZoneModel.applyLimits(raw, previousTarget = 2500.0)
-        assertEquals(CalorieZone(2350.0, 2550.0, 2450.0), z)
-        val up = CalorieZoneModel.applyLimits(raw, previousTarget = 2100.0)
-        assertEquals(2150.0, up.target)
+        val z = CalorieZoneModel.applyLimits(raw, previousTarget = 2600.0)
+        assertEquals(CalorieZone(2300.0, 2500.0, 2400.0), z)
+        val up = CalorieZoneModel.applyLimits(raw, previousTarget = 2000.0)
+        assertEquals(2200.0, up.target)
     }
 
     @Test fun `small changes pass through the cap untouched`() {
         val raw = CalorieZone(2200.0, 2400.0, 2300.0)
-        assertEquals(raw, CalorieZoneModel.applyLimits(raw, previousTarget = 2280.0))
+        assertEquals(raw, CalorieZoneModel.applyLimits(raw, previousTarget = 2150.0))
     }
 
     @Test fun `never below the calorie floor`() {
@@ -54,7 +54,7 @@ class CalorieZoneTest {
     }
 
     @Test fun `rate status is direction aware`() {
-        val lose = GoalRange.LOSE_0_25_TO_0_5
+        val lose = GoalRange(-0.25, -0.5)
         assertEquals(RateStatus.ON_TRACK, GoalRate.check(-0.38, lose).status)
         assertEquals(RateStatus.FASTER_THAN_GOAL, GoalRate.check(-0.7, lose).status)
         assertEquals(RateStatus.SLOWER_THAN_GOAL, GoalRate.check(-0.1, lose).status)
@@ -64,6 +64,14 @@ class CalorieZoneTest {
         assertEquals(RateStatus.ON_TRACK, GoalRate.check(0.05, GoalRange.MAINTAIN).status)
         assertEquals(RateStatus.LOSING, GoalRate.check(-0.3, GoalRange.MAINTAIN).status)
         assertEquals(RateStatus.GAINING, GoalRate.check(0.3, GoalRange.MAINTAIN).status)
+    }
+
+    @Test fun `the 0_2 to 0_5 percent preset`() {
+        // Worked example of the proposal: 84.6 kg → 186–465 kcal/day below maintenance.
+        val z = CalorieZoneModel.rawZone(2880.0, 84.6, GoalRange.LOSE_0_2_TO_0_5)
+        assertEquals(2880.0 - 465.3, z.low, 1e-6)
+        assertEquals(2880.0 - 186.12, z.high, 1e-6)
+        assertEquals(DisplayZone(2410, 2690, 2550), z.display())
     }
 
     @Test fun `warns when losing faster than 1 percent per week`() {

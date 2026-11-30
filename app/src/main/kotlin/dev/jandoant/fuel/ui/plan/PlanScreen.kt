@@ -229,7 +229,7 @@ fun DaySummaryCard(day: DayState) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     buildAnnotatedString {
-                        append("Planned ")
+                        append(if (day.hasEstimates) "Planned about " else "Planned ")
                         withStyle(SpanStyle(fontSize = FuelType.PageTitle.fontSize, fontWeight = FontWeight.Bold, color = FuelColors.Ink)) { append(fmt(cal.planned)) }
                         append(cal.zone?.let { " / ${fmt(it.target)} kcal" } ?: " kcal")
                     },

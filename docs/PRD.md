@@ -121,12 +121,13 @@ All constants below are defaults; keep them in one place.
 - Smoothed with a Kalman-style update: new evidence weighted by data quality (days logged, weigh-ins, residual noise). Output: value + uncertainty band (shown on Energy chart).
 - **Bootstrap:** until 3 weeks of data exist in the current phase, start from the user's starting maintenance (Settings) and blend towards the estimate.
 - Missing food-log days are excluded, never counted as 0 kcal. If >2 days/week are missing, do not adapt maintenance that week.
+- **Estimated entries (decision #43):** an entry can be tagged "Uncertain" when the amount or ingredients are a guess (eating out). No percentage is asked; the app assumes ±30 % (1 sd). Its kcal count in full; that range adds to the observation noise (errors treated as correlated: sd of the cycle average = Σ (kcal × range) / logged days), so an uncertain cycle moves maintenance less. Day totals with uncertain entries read "about X kcal"; the check-in shows how many logged days had uncertain entries. Later idea: suggest the tag automatically (e.g. restaurant foods).
 - Weight gaps: 2–6 days → hold trend, widen uncertainty, adapt cautiously; ≥7 days → freeze maintenance, hold the target, mark the check-in "not enough data", recalibrate the trend gradually after return.
 
 ### 6.4 Goal → calorie zone
 - Goal = range in **% body weight per week** (presets: Maintain, Lose 0.25–0.5 %, Lose 0.5–1.0 %, Gain 0.25–0.5 %).
 - `kcal_delta = pct/100 × trendWeight × 7700 / 7` for both range ends → **calorie zone** `[low, high]`; daily **target = midpoint**.
-- Daily target changes are capped (default **±50 kcal/day**); never below the **calorie floor** (default 1,800, configurable). Warn if the actual loss rate stays faster than 1 %/week.
+- Targets change only at the fortnightly cycle check-in (decision #40); changes are capped (default **±200 kcal per check-in**); never below the **calorie floor** (default 1,800, configurable). Warn if the actual loss rate stays faster than 1 %/week.
 - Future (planned) days use the current zone; when the model updates, planned days are re-evaluated and flagged if they fall outside — the plan itself is never changed automatically.
 
 ### 6.5 Macro and fiber targets
@@ -140,7 +141,9 @@ For each of calories, protein, fat, carbs, fiber:
 - `X short` / `X over` — planned total outside the zone (orange).
 - `eaten X over` — eaten alone already exceeds the maximum (red + warning icon; big calorie number switches to "Over goal by").
 
-### 6.7 Weekly check-in (feedback + adaptation)
+### 6.7 Check-in (feedback + adaptation)
+Decision #40: weeks alternate A/B. Every second Sunday (end of a B week) a **cycle check-in** compares the last 14 days with the 14 before and sets new targets; the Sunday in between is a **review** (on track?) without target changes. Screens: `CheckIn.dc.html`, `CheckInReview.dc.html`.
+
 1. **Goal reached?** Actual rate (trend, %/week) vs goal range; projection to a goal weight.
 2. **Plan or execution?** Daily averages planned vs eaten for calories, protein, fat, carbs (vs dynamic zone) and fiber, with "days in range" counts. Diagnosis matrix:
    - Ate on target + rate on target → no change.
@@ -276,7 +279,7 @@ Use the visual language of prototype style **D** (see `docs/design-system.md`): 
 - Water tracking (design pending; was a planned "Add water" button).
 - Fully configurable meal slots (beyond the four fixed slots plus one optional extra).
 - Comparison against a frozen "original plan" ("+245 kcal vs original plan").
-- Day-by-day targets based on calibrated Garmin activity.
+- Calorie shift that keeps the two-week total fixed (decision #42): A/B shift (A weeks +X, B weeks −X kcal/day), later a per-day "hard training" shift paid back by the other days. Activity itself is already in measured maintenance; Garmin calories are never added.
 - Shopping list generation from the plan.
 - Home-screen widget (calories + macros).
 - Optional cloud sync / desktop view.

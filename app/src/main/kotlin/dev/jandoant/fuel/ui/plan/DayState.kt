@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.plan
 
+import dev.jandoant.fuel.core.domain.Estimates
 import dev.jandoant.fuel.core.domain.MealSlot
 import dev.jandoant.fuel.core.domain.PlanEntry
 import dev.jandoant.fuel.core.model.CalorieZone
@@ -21,7 +22,11 @@ data class DayState(
     val summary: DaySummary,
     val micros: MicroReport,
     val entries: List<PlanEntry>,
-)
+) {
+    /** Some entry is tagged "Uncertain" (decision #43): totals read "about". */
+    val hasEstimates: Boolean get() = Estimates.anyEstimate(entries)
+    val eatenHasEstimates: Boolean get() = entries.any { it.eaten && it.estimate }
+}
 
 object DayStates {
 
