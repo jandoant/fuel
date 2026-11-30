@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.plan
 
+import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.core.domain.Estimates
 import dev.jandoant.fuel.core.domain.MealSlot
 import dev.jandoant.fuel.core.domain.PlanEntry
@@ -11,7 +12,7 @@ import dev.jandoant.fuel.core.model.MicroReferences
 import dev.jandoant.fuel.core.model.MicroReport
 import dev.jandoant.fuel.core.model.MicroScope
 import dev.jandoant.fuel.core.model.Nutrients
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 data class SlotSection(val slot: MealSlot, val entries: List<PlanEntry>)
 

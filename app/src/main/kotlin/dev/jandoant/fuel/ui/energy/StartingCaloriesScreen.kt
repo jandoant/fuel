@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.energy
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border

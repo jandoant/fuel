@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.components
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,7 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.jandoant.fuel.ui.theme.FuelColors
 import dev.jandoant.fuel.ui.theme.FuelType
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** A value axis: [min]..[max] with tick labels. */
 data class ChartAxis(val min: Double, val max: Double, val ticks: List<Double> = emptyList(), val format: (Double) -> String = { fmt(it) }) {

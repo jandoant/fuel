@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data
 
+import dev.jandoant.fuel.core.time.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.jandoant.fuel.core.domain.MealSlot
@@ -19,7 +20,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlin.test.assertEquals
 
 /** PRD §9: a JSON backup must restore the full database. */

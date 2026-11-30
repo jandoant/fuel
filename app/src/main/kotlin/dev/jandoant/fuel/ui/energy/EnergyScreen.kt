@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.energy
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +48,7 @@ import dev.jandoant.fuel.ui.nav.appContainer
 import dev.jandoant.fuel.ui.theme.FuelColors
 import dev.jandoant.fuel.ui.theme.FuelType
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import java.util.Locale
 
 fun goalLabel(g: GoalRange): String = when {

@@ -1,5 +1,7 @@
 package dev.jandoant.fuel.ui.settings
 
+import dev.jandoant.fuel.core.time.*
+import kotlinx.datetime.toKotlinLocalDate
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -78,7 +80,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -311,7 +313,7 @@ fun SettingsScreen(nav: Navigator) {
         val state = rememberDatePickerState(initialSelectedDateMillis = mm.phase.startDate.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
         DatePickerDialog(
             onDismissRequest = { pickStart = false },
-            confirmButton = { TextButton({ state.selectedDateMillis?.let { vm.setPhaseStart(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }; pickStart = false }) { Text("OK", color = FuelColors.AccentText) } },
+            confirmButton = { TextButton({ state.selectedDateMillis?.let { vm.setPhaseStart(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toKotlinLocalDate()) }; pickStart = false }) { Text("OK", color = FuelColors.AccentText) } },
             dismissButton = { TextButton({ pickStart = false }) { Text("Cancel", color = FuelColors.Muted) } },
         ) { DatePicker(state) }
     }

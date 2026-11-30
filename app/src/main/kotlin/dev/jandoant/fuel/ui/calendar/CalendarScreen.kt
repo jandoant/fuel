@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.calendar
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,10 +78,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.DayOfWeek
-import java.time.LocalDate
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 enum class DayMark { ON_TARGET, OFF_TARGET, PLANNED, NONE }
@@ -112,8 +112,8 @@ class CalendarViewModel(private val c: AppContainer) : ViewModel() {
     val selected = MutableStateFlow(LocalDate.now())
 
     private val range = combine(month, anchor) { m, a ->
-        if (m) a.withDayOfMonth(1).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) to a.withDayOfMonth(a.lengthOfMonth()).with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
-        else a.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).let { it to it.plusDays(6) }
+        if (m) a.withDayOfMonth(1).previousOrSame(DayOfWeek.MONDAY) to a.withDayOfMonth(a.lengthOfMonth()).nextOrSame(DayOfWeek.SUNDAY)
+        else a.previousOrSame(DayOfWeek.MONDAY).let { it to it.plusDays(6) }
     }
 
     val state: StateFlow<CalendarUiState?> = combine(range, selected) { r, s -> r to s }.flatMapLatest { (r, sel) ->
@@ -156,13 +156,13 @@ fun CalendarScreen(nav: Navigator) {
 
 private fun periodLabel(s: CalendarUiState): String =
     if (s.month) s.anchor.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH))
-    else s.anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).let { ws ->
+    else s.anchor.previousOrSame(DayOfWeek.MONDAY).let { ws ->
         "${ws.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))} – ${ws.plusDays(6).format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))}"
     }
 
 @Composable
 private fun WeekBars(s: CalendarUiState, onSelect: (LocalDate) -> Unit) {
-    val ws = s.anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val ws = s.anchor.previousOrSame(DayOfWeek.MONDAY)
     val days = (0L..6L).map { ws.plusDays(it) }
     val target = s.model?.zoneToday?.target ?: 2500.0
     val maxKcal = maxOf(target * 1.25, days.maxOf { d -> MacroNumbers.sum(s.entries[d].orEmpty().map { it.numbers }).kcal.toDouble() } * 1.1)
@@ -223,8 +223,8 @@ private fun WeekBars(s: CalendarUiState, onSelect: (LocalDate) -> Unit) {
 @Composable
 private fun MonthGrid(s: CalendarUiState, onSelect: (LocalDate) -> Unit) {
     val first = s.anchor.withDayOfMonth(1)
-    val start = first.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val end = s.anchor.withDayOfMonth(s.anchor.lengthOfMonth()).with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
+    val start = first.previousOrSame(DayOfWeek.MONDAY)
+    val end = s.anchor.withDayOfMonth(s.anchor.lengthOfMonth()).nextOrSame(DayOfWeek.SUNDAY)
     val weeks = ((end.toEpochDay() - start.toEpochDay() + 1) / 7).toInt()
     FuelCard(padding = PaddingValues(10.dp)) {
         Row { listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { Text(it, style = FuelType.Tiny, color = FuelColors.Muted, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center) } }

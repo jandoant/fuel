@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui
 
+import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.core.domain.EntryKind
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.FoodSource
@@ -23,7 +24,7 @@ import dev.jandoant.fuel.ui.energy.goalLabel
 import dev.jandoant.fuel.ui.plan.DayStates
 import dev.jandoant.fuel.ui.recipes.filterRecipes
 import dev.jandoant.fuel.core.model.GoalRange
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -100,19 +101,19 @@ class PlanFlagTest {
     private fun day(d: Long, planned: Int, status: dev.jandoant.fuel.core.model.NutrientStatus): dev.jandoant.fuel.ui.plan.WeekDay {
         val line = dev.jandoant.fuel.core.model.NutrientLine(0, 0, null, dev.jandoant.fuel.core.model.NutrientStatus.NoTarget)
         return dev.jandoant.fuel.ui.plan.WeekDay(
-            java.time.LocalDate.of(2026, 11, 30).plusDays(d),
+            LocalDate(2026, 11, 30).plusDays(d),
             dev.jandoant.fuel.core.model.DaySummary(dev.jandoant.fuel.core.model.CalorieLine(0, planned, zone, status, null), line, line, line, line),
         )
     }
 
     @org.junit.jupiter.api.Test fun `only upcoming planned days outside the zone are flagged`() {
-        val today = java.time.LocalDate.of(2026, 12, 2)
+        val today = LocalDate(2026, 12, 2)
         val week = listOf(
             day(0, 1800, dev.jandoant.fuel.core.model.NutrientStatus.Short(540)), // past: ignored
             day(2, 2400, dev.jandoant.fuel.core.model.NutrientStatus.Fits(50)),
             day(3, 2900, dev.jandoant.fuel.core.model.NutrientStatus.Over(350)),
             day(4, 0, dev.jandoant.fuel.core.model.NutrientStatus.Short(2340)), // empty: ignored
         )
-        kotlin.test.assertEquals(listOf(java.time.LocalDate.of(2026, 12, 3)), dev.jandoant.fuel.ui.plan.offTargetPlannedDays(week, today))
+        kotlin.test.assertEquals(listOf(LocalDate(2026, 12, 3)), dev.jandoant.fuel.ui.plan.offTargetPlannedDays(week, today))
     }
 }

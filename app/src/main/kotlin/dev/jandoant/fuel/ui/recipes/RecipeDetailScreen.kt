@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.recipes
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -74,7 +75,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 class RecipeDetailViewModel(private val c: AppContainer, private val id: Long) : ViewModel() {
     val recipe = c.recipes.observe(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

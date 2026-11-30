@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.addfood
 
+import dev.jandoant.fuel.core.time.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dev.jandoant.fuel.AppContainer
@@ -32,7 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 
 /** A row in the food list: a cached food, a recipe template, or an Open Food Facts hit not cached yet. */
 sealed interface FoodItem {

@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui
 
+import dev.jandoant.fuel.core.time.*
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +35,7 @@ import dev.jandoant.fuel.ui.theme.Macros
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.LocalDate
+import kotlinx.datetime.LocalDate
 import kotlin.test.assertEquals
 
 @RunWith(AndroidJUnit4::class)

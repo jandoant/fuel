@@ -1,5 +1,7 @@
 package dev.jandoant.fuel.widget
 
+import dev.jandoant.fuel.core.time.*
+import kotlinx.datetime.toKotlinLocalTime
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -66,8 +68,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.LocalTime
+import kotlinx.datetime.LocalDate
 
 /**
  * Home screen widget "Add food" (decision #44): one tap opens Add food for today with the meal slot picked by time
@@ -92,7 +93,7 @@ class QuickAddWidget : GlanceAppWidget() {
             val recent by recentFlow.collectAsState(initialRecent)
             val prefs = currentState<Preferences>()
             val today = LocalDate.now()
-            val now = LocalTime.now()
+            val now = java.time.LocalTime.now().toKotlinLocalTime()
             val override = prefs.override()
             val slot = SlotOverride.resolve(override, today, now, slots)
             val manual = slot != null && override != null && override.slotId == slot.id && override.isValid(today, SlotForTime.pick(now, slots)?.id)
@@ -139,7 +140,7 @@ class CycleSlotAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val slots = QuickAddWidget.container(context).plan.slots.first()
         val today = LocalDate.now()
-        val now = LocalTime.now()
+        val now = java.time.LocalTime.now().toKotlinLocalTime()
         val auto = SlotForTime.pick(now, slots)?.id ?: return
         updateAppWidgetState(context, glanceId) { prefs ->
             val shown = SlotOverride.resolve(prefs.override(), today, now, slots)

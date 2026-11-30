@@ -1,6 +1,8 @@
 # :core-model
 
-Pure Kotlin (no Android) maths for Fuel's adaptive targets. Run the tests with `./gradlew :core-model:test`.
+Pure Kotlin Multiplatform (no Android) maths for Fuel's adaptive targets. It compiles for the JVM (Android app) and for wasmJs (web app), so every device computes the same numbers (decision #53).
+
+Run the tests with `./gradlew :core-model:jvmTest` (JVM) and `./gradlew :core-model:wasmJsNodeTest` (browser engine), or `./gradlew :core-model:allTests` for both. Sources live in `src/commonMain` and `src/commonTest`; dates use kotlinx-datetime, with java.time-style helpers in `dev.jandoant.fuel.core.time`.
 
 | File | PRD | What |
 |---|---|---|
