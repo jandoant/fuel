@@ -246,7 +246,7 @@ Prototype file names in brackets.
 - Note: "Carbs have no target of their own — they fill the rest of the calorie zone."
 
 ### 7.12 Settings [`Settings.dc.html`]
-- **Tracking phase**: current phase start date (date picker), "Start fresh from today" (confirmation; creates a new phase, nothing is deleted), previous phases list (incl. "Scale history only" for legacy weigh-ins).
+- **Tracking phase**: current phase start date (date picker), "Start fresh from today" (confirmation, then the starting-calories questionnaire with a "Skip" link; creates a new phase, nothing is deleted), previous phases list (incl. "Scale history only" for legacy weigh-ins).
 - Goal & targets (links), Adaptive model (max target change, calorie floor, starting maintenance — move into phase section), Data sources (Health Connect status, Garmin calibration toggle, OFF country), Meal plan (optional extra meal slot: on/off, name, position between the fixed slots), General (units, backup folder, export/import, About/attribution).
 
 ### 7.13 Shared components
