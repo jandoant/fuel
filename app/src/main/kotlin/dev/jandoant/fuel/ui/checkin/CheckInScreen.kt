@@ -220,6 +220,7 @@ private fun ColumnScope.CycleCheckIn(c: CheckInResult, m: ModelState) {
                 Line("Previous estimate", kcal10(u.prior.kcal), FuelColors.Muted)
                 Line("New estimate · ${((u.gain ?: 0.0) * 100).roundToInt()} % of the gap", kcal10(u.posterior.kcal), FuelColors.AccentText, bold = true)
             }
+            Meta("Includes your training. The scale sees everything you burn, so watch calories are not added on top.")
             Meta("1 kg of body weight is about 7,700 kcal. Two weeks of scale data can be off by about ±${kcal10(u.observedSd ?: 0.0)} kcal, so the estimate only moves part of the way. If the next check-in measures the same, it moves further.")
             if (c.steering.size >= 2) {
                 Spacer(Modifier.height(4.dp))
