@@ -14,10 +14,10 @@ data class GoalRange(val pctPerWeekA: Double, val pctPerWeekB: Double) {
 
     companion object {
         val MAINTAIN = GoalRange(0.0, 0.0)
-        val LOSE_0_25_TO_0_5 = GoalRange(-0.25, -0.5)
+        val LOSE_0_2_TO_0_5 = GoalRange(-0.2, -0.5)
         val LOSE_0_5_TO_1_0 = GoalRange(-0.5, -1.0)
         val GAIN_0_25_TO_0_5 = GoalRange(0.25, 0.5)
-        val PRESETS = listOf(MAINTAIN, LOSE_0_25_TO_0_5, LOSE_0_5_TO_1_0, GAIN_0_25_TO_0_5)
+        val PRESETS = listOf(MAINTAIN, LOSE_0_2_TO_0_5, LOSE_0_5_TO_1_0, GAIN_0_25_TO_0_5)
     }
 }
 
@@ -51,7 +51,7 @@ object CalorieZoneModel {
     }
 
     /**
-     * Applies the daily change cap relative to yesterday's target, then the calorie floor.
+     * Applies the per-check-in change cap relative to the previous target, then the calorie floor.
      * CHOICE: when the cap bites, the whole zone shifts with the target (its width is kept).
      * CHOICE: the floor lifts the target and both zone ends to at least the floor.
      */
@@ -62,7 +62,7 @@ object CalorieZoneModel {
     ): CalorieZone {
         var z = raw
         if (previousTarget != null) {
-            val max = defaults.maxDailyTargetChangeKcal
+            val max = defaults.maxTargetChangePerCheckInKcal
             val capped = raw.target.coerceIn(previousTarget - max, previousTarget + max)
             val shift = capped - raw.target
             z = CalorieZone(raw.low + shift, raw.high + shift, capped)

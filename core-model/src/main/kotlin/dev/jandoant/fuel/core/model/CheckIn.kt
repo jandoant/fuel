@@ -30,103 +30,222 @@ data class NutrientWeek(
 )
 
 enum class Diagnosis {
-    /** Fewer than 4 weigh-ins or 5 logged days, or a weight gap froze the model. */
+    /** Too few weigh-ins or logged days, or a weight gap froze the model. */
     NOT_ENOUGH_DATA,
-    /** Ate on target and the rate is on target: no change needed. */
+    /** Ate on target and the rate is on target. */
     ON_TRACK,
-    /** Ate on target but the rate is off: the maintenance estimate was wrong and gets corrected. */
+    /** Ate on target but the rate is off: the maintenance estimate was off and gets corrected. */
     ESTIMATE_WRONG,
     /** Ate off target: execution, not the estimate, explains the rate. */
     EXECUTION,
 }
 
-data class Forecast(val weekEnd: LocalDate, val expectedTrendChangeKg: Double, val actualTrendChangeKg: Double?) {
-    /** Hit = within ±0.1 kg (PRD §6.7). Null while the outcome is unknown. */
-    val hit: Boolean? get() = actualTrendChangeKg?.let { abs(it - expectedTrendChangeKg) <= CheckInModel.FORECAST_TOLERANCE_KG }
+/** Decision #40: the cycle check-in changes targets; the weekly review in between only gives feedback. */
+enum class CheckInKind { CYCLE, REVIEW }
+
+/** Expected vs actual weight change over one cycle (PRD §6.7.3). */
+data class Forecast(val checkIn: LocalDate, val expectedKg: Double, val actualKg: Double?) {
+    /** Hit = within ±0.2 kg over the two weeks. Null while the outcome is unknown. */
+    val hit: Boolean? get() = actualKg?.let { abs(it - expectedKg) <= CheckInModel.FORECAST_TOLERANCE_KG }
 }
+
+/** One point of the "last check-ins" chart: what the cycle measured and where the estimate went. */
+data class SteeringPoint(val checkIn: LocalDate, val observedKcal: Double?, val estimateKcal: Double, val estimateSd: Double)
+
+enum class ReviewTopic { CALORIES, RATE, PROTEIN, FAT, FIBER }
+
+/** One tick-or-warning row of the weekly review. [value] is the average (kcal, g) or %/week for RATE. */
+data class ReviewPoint(val topic: ReviewTopic, val ok: Boolean, val value: Double?, val daysInRange: Int, val loggedDays: Int)
 
 data class CompositionNote(val fatMassChangeKg: Double, val leanMassChangeKg: Double, val weeks: Int)
 
 data class CheckInResult(
-    val weekStart: LocalDate,
-    val weekEnd: LocalDate,
+    val kind: CheckInKind,
+    /** The Sunday of the check-in or review. */
+    val date: LocalDate,
+    val windowStart: LocalDate,
+    val windowEnd: LocalDate,
     val loggedDays: Int,
+    val windowDays: Int,
     val weighIns: Int,
+    /** CYCLE: from the cycle averages. REVIEW: from the 28-day regression (two A and two B weeks). */
     val rate: RateCheck?,
-    val trendChangeKg: Double?,
-    /** Weeks until [goalWeightKg] at the current rate, if it moves towards it. */
+    /** CYCLE: change of the cycle average weight. */
+    val weightChangeKg: Double?,
+    val avgWeightKg: Double?,
+    val prevAvgWeightKg: Double?,
     val weeksToGoal: Double?,
     val goalWeightKg: Double?,
+    /** Zone that applied during the window. */
+    val zone: CalorieZone?,
+    val avgIntakeKcal: Double?,
+    val aWeekAvgKcal: Double?,
+    val bWeekAvgKcal: Double?,
     val ateOnTarget: Boolean?,
     val nutrients: List<NutrientWeek>,
     val diagnosis: Diagnosis,
-    val maintenanceBefore: Double,
-    val maintenanceAfter: Double,
-    val targetBefore: Double?,
-    val targetAfter: Double?,
+    /** CYCLE only. */
     val update: MaintenanceUpdate?,
-    val explanation: String,
+    val target: TargetChange?,
+    /** Goal expressed as kcal/day below (or above) maintenance at [TargetChange.weightKg]; low ≤ high. */
+    val goalDeltaLowKcal: Double?,
+    val goalDeltaHighKcal: Double?,
+    /** Expected and actual change for the cycle that just ended, and the expectation for the next one. */
+    val forecast: Forecast?,
+    val nextForecastKg: Double?,
+    val steering: List<SteeringPoint>,
+    /** REVIEW only. */
+    val review: List<ReviewPoint>,
+    val nextCheckIn: LocalDate,
     val composition: CompositionNote?,
-)
+) {
+    val onTrack: Boolean get() = diagnosis == Diagnosis.ON_TRACK
+}
 
-/** PRD §6.7. Pure: everything it needs is passed in. */
+/** Planned and eaten numbers of one day; [eaten] is null on days without a food log. */
+data class DayIntake(val planned: MacroNumbers?, val eaten: MacroNumbers?)
+
+/** PRD §6.7 with decision #40. Pure: everything it needs is passed in. */
 object CheckInModel {
-    const val MIN_WEIGH_INS = 4
-    const val MIN_LOGGED_DAYS = 5
-    const val FORECAST_TOLERANCE_KG = 0.1
+    const val FORECAST_TOLERANCE_KG = 0.2
+    const val MIN_WEIGH_INS_PER_WEEK = 4
+    const val MIN_LOGGED_DAYS_PER_WEEK = 5
 
-    fun evaluate(
-        days: List<CheckInDay>,
-        weighInsInWeek: Int,
-        rate: RateCheck?,
-        trendStartKg: Double?,
-        trendEndKg: Double?,
+    /**
+     * All check-ins and reviews of the phase up to [today], newest first. A review appears on the Sunday that ends
+     * an A week; a cycle check-in on the Sunday that ends a B week. Each looks at the days before its Sunday.
+     */
+    fun build(
+        run: ModelRun,
+        days: Map<LocalDate, DayIntake>,
         goal: GoalRange,
         goalWeightKg: Double?,
-        update: MaintenanceUpdate?,
-        targetBefore: Double?,
-        targetAfter: Double?,
+        phaseStart: LocalDate,
+        today: LocalDate,
+        defaults: ModelDefaults = ModelDefaults(),
+        composition: (LocalDate) -> CompositionNote? = { null },
+    ): List<CheckInResult> {
+        val snap = run.days.associateBy { it.date }
+        val out = mutableListOf<CheckInResult>()
+        val changes = run.targetChanges.associateBy { it.checkIn }
+        run.updates.forEachIndexed { i, u ->
+            out += cycle(u, changes[u.checkIn], run, snap, days, goal, goalWeightKg, defaults, run.updates.take(i + 1), composition(u.windowEnd))
+        }
+        var sunday = run.schedule.nextCycleCheckIn(phaseStart.minusDays(1)).minusDays(7)
+        while (!sunday.isAfter(today)) {
+            if (sunday.isAfter(phaseStart) && run.schedule.isWeeklyReview(sunday)) {
+                out += review(sunday, run, snap, days, goal, goalWeightKg, phaseStart, defaults)
+            }
+            sunday = sunday.plusDays(7)
+        }
+        return out.sortedByDescending { it.date }
+    }
+
+    private fun window(start: LocalDate, end: LocalDate) =
+        generateSequence(start) { it.plusDays(1) }.takeWhile { !it.isAfter(end) }.toList()
+
+    private fun checkInDays(dates: List<LocalDate>, snap: Map<LocalDate, DaySnapshot>, days: Map<LocalDate, DayIntake>) =
+        dates.map { d -> CheckInDay(d, days[d]?.planned?.takeIf { it.kcal > 0 }, days[d]?.eaten, snap[d]?.zone, snap[d]?.macroTargets) }
+
+    private fun avgKcal(list: List<CheckInDay>) = list.mapNotNull { it.eaten?.kcal?.toDouble() }.takeIf { it.isNotEmpty() }?.average()
+
+    private fun cycle(
+        u: MaintenanceUpdate,
+        change: TargetChange?,
+        run: ModelRun,
+        snap: Map<LocalDate, DaySnapshot>,
+        days: Map<LocalDate, DayIntake>,
+        goal: GoalRange,
+        goalWeightKg: Double?,
+        d: ModelDefaults,
+        history: List<MaintenanceUpdate>,
         composition: CompositionNote?,
     ): CheckInResult {
-        val sorted = days.sortedBy { it.date }
-        val logged = sorted.filter { it.eaten != null }
-        val nutrients = CheckInNutrient.entries.map { nutrientWeek(it, sorted) }
-        val cal = nutrients.first { it.nutrient == CheckInNutrient.CALORIES }
-        val ateOnTarget = if (cal.actualAvg == null || cal.bandLow == null || cal.bandHigh == null) null
-        else cal.actualAvg >= cal.bandLow && cal.actualAvg <= cal.bandHigh
-
-        val enough = weighInsInWeek >= MIN_WEIGH_INS && logged.size >= MIN_LOGGED_DAYS &&
-            update?.outcome != MaintenanceOutcome.FROZEN_WEIGHT_GAP && rate != null
-        val diagnosis = when {
-            !enough || ateOnTarget == null -> Diagnosis.NOT_ENOUGH_DATA
-            !ateOnTarget -> Diagnosis.EXECUTION
-            rate!!.status == RateStatus.ON_TRACK -> Diagnosis.ON_TRACK
-            else -> Diagnosis.ESTIMATE_WRONG
-        }
-        val trendChange = if (trendStartKg != null && trendEndKg != null) trendEndKg - trendStartKg else null
-        val weeksToGoal = weeksTo(goalWeightKg, trendEndKg, rate)
-        val before = update?.prior?.kcal ?: 0.0
-        val after = update?.posterior?.kcal ?: before
+        val cDays = checkInDays(window(u.windowStart, u.windowEnd), snap, days)
+        val nutrients = CheckInNutrient.entries.map { nutrientWeek(it, cDays) }
+        val zone = snap[u.windowEnd]?.zone
+        val avg = avgKcal(cDays)
+        val ateOnTarget = if (avg == null || zone == null) null else avg in zone.low..zone.high
+        val refKg = u.prevAvgWeightKg ?: u.avgWeightKg ?: TrendWeight.trendOn(run.trend, u.windowEnd)
+        val rate = if (u.kgPerDay != null && refKg != null) GoalRate.check(u.kgPerDay * 7.0 / refKg * 100.0, goal, d) else null
+        val scale = u.windowDays / 7.0
+        val enough = u.adapted && u.weighIns >= MIN_WEIGH_INS_PER_WEEK * scale && u.loggedDays >= MIN_LOGGED_DAYS_PER_WEEK * scale
+        val diagnosis = diagnose(enough, ateOnTarget, rate)
+        val w = change?.weightKg
+        val expected = zone?.let { (it.target - u.prior.kcal) * u.windowDays / d.kcalPerKg }
+        val next = change?.after?.let { (it.target - u.posterior.kcal) * d.cycleDays / d.kcalPerKg }
+        val trendEnd = TrendWeight.trendOn(run.trend, u.windowEnd)
         return CheckInResult(
-            weekStart = sorted.first().date,
-            weekEnd = sorted.last().date,
-            loggedDays = logged.size,
-            weighIns = weighInsInWeek,
-            rate = rate,
-            trendChangeKg = trendChange,
-            weeksToGoal = weeksToGoal,
-            goalWeightKg = goalWeightKg,
-            ateOnTarget = ateOnTarget,
-            nutrients = nutrients,
-            diagnosis = diagnosis,
-            maintenanceBefore = before,
-            maintenanceAfter = after,
-            targetBefore = targetBefore,
-            targetAfter = targetAfter,
-            update = update,
-            explanation = explain(diagnosis, update, logged.size, weighInsInWeek),
-            composition = composition,
+            kind = CheckInKind.CYCLE, date = u.checkIn, windowStart = u.windowStart, windowEnd = u.windowEnd,
+            loggedDays = u.loggedDays, windowDays = u.windowDays, weighIns = u.weighIns,
+            rate = rate, weightChangeKg = u.cycleChangeKg(u.windowDays), avgWeightKg = u.avgWeightKg, prevAvgWeightKg = u.prevAvgWeightKg,
+            weeksToGoal = weeksTo(goalWeightKg, u.avgWeightKg ?: trendEnd, rate), goalWeightKg = goalWeightKg,
+            zone = zone, avgIntakeKcal = avg,
+            aWeekAvgKcal = avgKcal(cDays.filter { run.schedule.weekType(it.date) == WeekType.A }),
+            bWeekAvgKcal = avgKcal(cDays.filter { run.schedule.weekType(it.date) == WeekType.B }),
+            ateOnTarget = ateOnTarget, nutrients = nutrients, diagnosis = diagnosis, update = u, target = change,
+            goalDeltaLowKcal = w?.let { CalorieZoneModel.kcalDelta(goal.lowPct, it, d.kcalPerKg) },
+            goalDeltaHighKcal = w?.let { CalorieZoneModel.kcalDelta(goal.highPct, it, d.kcalPerKg) },
+            forecast = if (expected != null && u.kgPerDay != null) Forecast(u.checkIn, expected, u.cycleChangeKg(u.windowDays)) else null,
+            nextForecastKg = next,
+            steering = history.takeLast(6).map { SteeringPoint(it.checkIn, it.observedKcal, it.posterior.kcal, it.posterior.sd) },
+            review = emptyList(), nextCheckIn = u.checkIn.plusDays(d.cycleDays.toLong()), composition = composition,
         )
+    }
+
+    private fun review(
+        sunday: LocalDate,
+        run: ModelRun,
+        snap: Map<LocalDate, DaySnapshot>,
+        days: Map<LocalDate, DayIntake>,
+        goal: GoalRange,
+        goalWeightKg: Double?,
+        phaseStart: LocalDate,
+        d: ModelDefaults,
+    ): CheckInResult {
+        val end = sunday.minusDays(1)
+        val start = maxOf(phaseStart, sunday.minusDays(7))
+        val cDays = checkInDays(window(start, end), snap, days)
+        val nutrients = CheckInNutrient.entries.map { nutrientWeek(it, cDays) }
+        val zone = snap[end]?.zone
+        val avg = avgKcal(cDays)
+        val ateOnTarget = if (avg == null || zone == null) null else avg in zone.low..zone.high
+        val weighIns = run.daily.count { !it.date.isBefore(start) && !it.date.isAfter(end) }
+        val balance = WeightRegression.balance(run.daily, end, d, from = phaseStart)
+        val trendEnd = TrendWeight.trendOn(run.trend, end)
+        val rate = if (balance != null && trendEnd != null) GoalRate.check(GoalRate.actualPctPerWeek(balance.slope, trendEnd), goal, d) else null
+        val logged = cDays.count { it.eaten != null }
+        val enough = weighIns >= MIN_WEIGH_INS_PER_WEEK && logged >= MIN_LOGGED_DAYS_PER_WEEK - 1
+        fun point(topic: ReviewTopic, n: CheckInNutrient): ReviewPoint {
+            val nw = nutrients.first { it.nutrient == n }
+            val ok = nw.loggedDays > 0 && nw.daysInRange * 7 >= nw.loggedDays * 5
+            return ReviewPoint(topic, ok, nw.actualAvg, nw.daysInRange, nw.loggedDays)
+        }
+        val points = listOf(
+            ReviewPoint(ReviewTopic.CALORIES, ateOnTarget == true, avg, nutrients.first { it.nutrient == CheckInNutrient.CALORIES }.daysInRange, logged),
+            ReviewPoint(ReviewTopic.RATE, rate?.status == RateStatus.ON_TRACK, rate?.actualPctPerWeek, 0, 0),
+            point(ReviewTopic.PROTEIN, CheckInNutrient.PROTEIN),
+            point(ReviewTopic.FAT, CheckInNutrient.FAT),
+            point(ReviewTopic.FIBER, CheckInNutrient.FIBER),
+        )
+        return CheckInResult(
+            kind = CheckInKind.REVIEW, date = sunday, windowStart = start, windowEnd = end,
+            loggedDays = logged, windowDays = cDays.size, weighIns = weighIns,
+            rate = rate, weightChangeKg = null, avgWeightKg = null, prevAvgWeightKg = null,
+            weeksToGoal = weeksTo(goalWeightKg, trendEnd, rate), goalWeightKg = goalWeightKg,
+            zone = zone, avgIntakeKcal = avg, aWeekAvgKcal = null, bWeekAvgKcal = null,
+            ateOnTarget = ateOnTarget, nutrients = nutrients, diagnosis = diagnose(enough, ateOnTarget, rate),
+            update = null, target = null, goalDeltaLowKcal = null, goalDeltaHighKcal = null,
+            forecast = null, nextForecastKg = null, steering = emptyList(), review = points,
+            nextCheckIn = run.schedule.nextCycleCheckIn(sunday), composition = null,
+        )
+    }
+
+    fun diagnose(enough: Boolean, ateOnTarget: Boolean?, rate: RateCheck?): Diagnosis = when {
+        !enough || ateOnTarget == null || rate == null -> Diagnosis.NOT_ENOUGH_DATA
+        !ateOnTarget -> Diagnosis.EXECUTION
+        rate.status == RateStatus.ON_TRACK -> Diagnosis.ON_TRACK
+        else -> Diagnosis.ESTIMATE_WRONG
     }
 
     private fun value(n: CheckInNutrient, m: MacroNumbers): Double = when (n) {
@@ -181,31 +300,6 @@ object CheckInModel {
         if (kgPerWeek == 0.0 || needed == 0.0 || (needed > 0) != (kgPerWeek > 0)) return null
         return needed / kgPerWeek
     }
-
-    fun explain(d: Diagnosis, u: MaintenanceUpdate?, logged: Int, weighIns: Int): String {
-        val applied = if (u?.gain != null && u.observedKcal != null) {
-            val gap = (u.observedKcal - u.prior.kcal).roundToInt()
-            "${(u.gain * 100).roundToInt()} % of the ~${abs(gap)} kcal/day gap applied"
-        } else null
-        return when (d) {
-            Diagnosis.NOT_ENOUGH_DATA -> when (u?.outcome) {
-                MaintenanceOutcome.FROZEN_WEIGHT_GAP -> "No weigh-in for 7 days or more: maintenance frozen and target held."
-                MaintenanceOutcome.SKIPPED_MISSING_LOGS -> "Too many days without a food log ($logged logged): maintenance not adapted."
-                else -> "Not enough data for a verdict ($logged/7 days logged, $weighIns weigh-ins; needs ≥5 and ≥4)."
-            }
-            Diagnosis.ON_TRACK -> "On target and on track" + (applied?.let { ": $it." } ?: ": no change needed.")
-            Diagnosis.ESTIMATE_WRONG -> "Ate on target but the rate is off, so the estimate was off" +
-                (applied?.let { ": $it." } ?: ".")
-            Diagnosis.EXECUTION -> "Intake was off target, which explains the rate. Maintenance stays based on what you " +
-                "actually ate" + (applied?.let { " ($it)." } ?: ".")
-        }
-    }
-
-    /**
-     * Expected trend change for a week at the planned intake: (planned avg − maintenance) × 7 / 7700.
-     */
-    fun forecastKg(plannedAvgKcal: Double, maintenanceKcal: Double, defaults: ModelDefaults = ModelDefaults()): Double =
-        (plannedAvgKcal - maintenanceKcal) * 7.0 / defaults.kcalPerKg
 
     /**
      * Composition note over ≥ 4 weeks: change of fat mass (weight × body fat %) and lean mass between the
