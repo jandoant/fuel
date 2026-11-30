@@ -139,6 +139,12 @@ class PlanViewModel(private val c: AppContainer, initial: LocalDate?, onAddIngre
     }
 }
 
+/** Days from today on that have a plan whose calories fall outside the current zone. */
+fun offTargetPlannedDays(week: List<WeekDay>, today: LocalDate): List<LocalDate> = week.filter { wd ->
+    !wd.date.isBefore(today) && wd.summary.calories.planned > 0 &&
+        (wd.summary.calories.status is NutrientStatus.Short || wd.summary.calories.status is NutrientStatus.Over)
+}.map { it.date }
+
 /** Meal plan (PRD §7.4, Plan.dc.html). */
 @Composable
 fun PlanScreen(nav: Navigator, date: Long?) {
@@ -166,6 +172,16 @@ fun PlanScreen(nav: Navigator, date: Long?) {
             }
         }
         item { WeekStrip(s, vm::select) }
+        // PRD §6.4: planned days are re-checked against the current zone; the plan itself is never changed.
+        val offDays = offTargetPlannedDays(s.week, s.today)
+        if (offDays.isNotEmpty()) item {
+            Text(
+                "${offDays.size} upcoming ${if (offDays.size == 1) "day doesn't" else "days don't"} fit the current calorie zone: " +
+                    offDays.joinToString { it.format(DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)) },
+                style = FuelType.Meta, color = FuelColors.WarningText,
+                modifier = Modifier.fillMaxWidth().background(FuelColors.WarningBg, FuelShapes.Item).padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
         item { DaySummaryCard(s.day) }
         itemsIndexed(s.day.sections, key = { _, sec -> sec.slot.id }) { i, sec ->
             MealTimelineSection(

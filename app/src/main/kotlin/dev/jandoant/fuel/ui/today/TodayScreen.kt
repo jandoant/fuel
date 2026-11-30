@@ -87,6 +87,8 @@ data class TodayUiState(
     val today: LocalDate,
     val trendKg: Double?,
     val slots: List<MealSlot>,
+    /** PRD §6.4: losing faster than 1 % of body weight per week. */
+    val fastLoss: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -103,6 +105,7 @@ class TodayViewModel(c: AppContainer, onAddIngredient: (Long) -> Unit) : ViewMod
                 today = date,
                 trendKg = model?.trendToday,
                 slots = slots,
+                fastLoss = model?.run?.rate?.fastLossWarning == true,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -125,6 +128,11 @@ fun TodayScreen(nav: Navigator) {
             Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Header(s, nav)
                 CaloriesBlock(s.day.summary, s.day) { nav.go(EnergyRoute) }
+                if (s.fastLoss) Text(
+                    "You are losing more than 1 % of your weight per week — consider eating a bit more.",
+                    style = FuelType.Meta, color = FuelColors.Danger,
+                    modifier = Modifier.fillMaxWidth().background(FuelColors.DangerBg, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
+                )
                 MacrosBlock(s.day.summary) { nav.go(TargetsRoute) }
                 MicrosSection(s.day.micros, MicroScope.TODAY)
             }
