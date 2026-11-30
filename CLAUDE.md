@@ -22,6 +22,7 @@ A native Android app for one person (Jan) that combines smart-scale data with me
 
 ## Hard rules (from the product decisions)
 - Calorie targets come **only** from logged intake + weight trend + goal (% body weight/week). Never from Garmin, watch or BMR formulas. Garmin data is display-only (calibration card).
+  - Single exception (decision #41): BMR formulas × activity may **seed the starting maintenance** of a phase (questionnaire). From the first check-in on, only intake + weight trend move it.
 - Body fat / lean mass are informational; never feed them into calculations.
 - Carbs have no own target: carb zone = calorie zone − planned protein×4 − planned fat×9, ÷4.
 - Order and colours: Protein · Fat · Carbs · Fiber, eaten solid / planned soft / goal hatched or dark arc.
