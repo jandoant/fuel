@@ -67,6 +67,7 @@ import dev.jandoant.fuel.ui.components.TextInput
 import dev.jandoant.fuel.ui.components.fmt
 import dev.jandoant.fuel.ui.nav.EnergyRoute
 import dev.jandoant.fuel.ui.nav.Navigator
+import dev.jandoant.fuel.ui.nav.StartingCaloriesRoute
 import dev.jandoant.fuel.ui.nav.TargetsRoute
 import dev.jandoant.fuel.ui.nav.fuelViewModel
 import dev.jandoant.fuel.ui.theme.FuelColors
@@ -109,10 +110,6 @@ class SettingsViewModel(val c: AppContainer, private val appContext: android.con
 
     fun setPhaseStart(d: LocalDate) = viewModelScope.launch { model.value?.phase?.let { c.model.setPhaseStart(it.id, d) } }
     fun setStartingMaintenance(k: Double) = viewModelScope.launch { model.value?.phase?.let { c.model.setStartingMaintenance(it.id, k) } }
-    fun startFresh() = viewModelScope.launch {
-        c.model.startFresh(model.value?.snapshotToday?.maintenance?.kcal ?: model.value?.phase?.startingMaintenanceKcal ?: 2500.0)
-        c.messages.show("New phase started today. Nothing was deleted.")
-    }
 
     fun extraSlot(enabled: Boolean, name: String, after: String?) = viewModelScope.launch { c.plan.configureExtraSlot(enabled, name, after) }
 
@@ -321,8 +318,8 @@ fun SettingsScreen(nav: Navigator) {
     if (confirmFresh) AlertDialog(
         onDismissRequest = { confirmFresh = false }, containerColor = FuelColors.Surface,
         title = { Text("Start fresh from today?", style = FuelType.SectionHeading) },
-        text = { Text("Start a new phase today? Maintenance restarts from ${fmt(model?.snapshotToday?.maintenance?.kcal ?: 2500.0)} kcal and adapts again over the next 3 weeks. Nothing gets deleted.", style = FuelType.Body) },
-        confirmButton = { TextButton({ confirmFresh = false; vm.startFresh() }) { Text("Start new phase", color = FuelColors.AccentText, style = FuelType.BodyStrong) } },
+        text = { Text("Start a new phase today? Next, a short questionnaire estimates your starting calories (or skip it and keep the current ${fmt(model?.snapshotToday?.maintenance?.kcal ?: 2500.0)} kcal). Maintenance then adapts again at the check-ins. Nothing gets deleted.", style = FuelType.Body) },
+        confirmButton = { TextButton({ confirmFresh = false; nav.go(StartingCaloriesRoute(fresh = true)) }) { Text("Continue", color = FuelColors.AccentText, style = FuelType.BodyStrong) } },
         dismissButton = { TextButton({ confirmFresh = false }) { Text("Cancel", color = FuelColors.Muted) } },
     )
     confirmImport?.let { uri ->

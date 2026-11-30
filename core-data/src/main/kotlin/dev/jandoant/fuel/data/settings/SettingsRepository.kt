@@ -11,10 +11,12 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.jandoant.fuel.core.model.ActivityLevel
 import dev.jandoant.fuel.core.model.CycleSchedule
 import dev.jandoant.fuel.core.model.GoalRange
 import dev.jandoant.fuel.core.model.MacroSettings
 import dev.jandoant.fuel.core.model.ModelDefaults
+import dev.jandoant.fuel.core.model.Sex
 import dev.jandoant.fuel.core.model.WeekType
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -46,6 +48,12 @@ data class UserSettings(
     val lastBackupAt: Long? = null,
     val lastSyncAt: Long? = null,
     val lastSyncError: String? = null,
+    /** Starting-calories questionnaire answers (decision #41), kept to prefill it next time. */
+    val profileSex: Sex? = null,
+    val birthYear: Int? = null,
+    val heightCm: Double? = null,
+    val aWeekActivity: ActivityLevel? = null,
+    val bWeekActivity: ActivityLevel? = null,
 ) {
     val goal: GoalRange get() = GoalRange(goalLowPct, goalHighPct)
 
@@ -94,6 +102,11 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val lastBackup = longPreferencesKey("last_backup")
         val lastSync = longPreferencesKey("last_sync")
         val lastSyncError = stringPreferencesKey("last_sync_error")
+        val sex = stringPreferencesKey("profile_sex")
+        val birthYear = intPreferencesKey("birth_year")
+        val height = doublePreferencesKey("height_cm")
+        val aActivity = stringPreferencesKey("a_week_activity")
+        val bActivity = stringPreferencesKey("b_week_activity")
     }
 
     val settings: Flow<UserSettings> = store.data.map { fromPrefs(it) }
@@ -131,6 +144,11 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             lastBackupAt = p[K.lastBackup],
             lastSyncAt = p[K.lastSync],
             lastSyncError = p[K.lastSyncError],
+            profileSex = p[K.sex]?.let { v -> Sex.entries.firstOrNull { it.name == v } },
+            birthYear = p[K.birthYear],
+            heightCm = p[K.height],
+            aWeekActivity = p[K.aActivity]?.let { v -> ActivityLevel.entries.firstOrNull { it.name == v } },
+            bWeekActivity = p[K.bActivity]?.let { v -> ActivityLevel.entries.firstOrNull { it.name == v } },
         )
     }
 
@@ -154,5 +172,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         if (s.lastBackupAt != null) p[K.lastBackup] = s.lastBackupAt else p.remove(K.lastBackup)
         if (s.lastSyncAt != null) p[K.lastSync] = s.lastSyncAt else p.remove(K.lastSync)
         if (s.lastSyncError != null) p[K.lastSyncError] = s.lastSyncError else p.remove(K.lastSyncError)
+        if (s.profileSex != null) p[K.sex] = s.profileSex.name else p.remove(K.sex)
+        if (s.birthYear != null) p[K.birthYear] = s.birthYear else p.remove(K.birthYear)
+        if (s.heightCm != null) p[K.height] = s.heightCm else p.remove(K.height)
+        if (s.aWeekActivity != null) p[K.aActivity] = s.aWeekActivity.name else p.remove(K.aActivity)
+        if (s.bWeekActivity != null) p[K.bActivity] = s.bWeekActivity.name else p.remove(K.bActivity)
     }
 }
