@@ -49,6 +49,7 @@ import androidx.lifecycle.viewModelScope
 import dev.jandoant.fuel.AppContainer
 import dev.jandoant.fuel.core.domain.MealSlot
 import dev.jandoant.fuel.core.domain.MeasurementType
+import dev.jandoant.fuel.core.model.WeekType
 import dev.jandoant.fuel.data.healthconnect.HcAvailability
 import dev.jandoant.fuel.data.healthconnect.HealthConnectGateway
 import dev.jandoant.fuel.data.healthconnect.OriginReport
@@ -207,7 +208,21 @@ fun SettingsScreen(nav: Navigator) {
         // --- Adaptive model ---
         FuelCard {
             SectionTitle("Adaptive model")
-            NumberRow("Max target change per day", st.maxDailyChangeKcal, "kcal") { v -> if (v in 10.0..300.0) vm.update { it.copy(maxDailyChangeKcal = v) } }
+            // Decision #40: targets change only at the check-in on the Sunday that ends a B week.
+            val m = model
+            if (m != null) {
+                val type = m.run.schedule.weekType(m.today)
+                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("This week is", style = FuelType.Small, color = FuelColors.Ink, modifier = Modifier.weight(1f))
+                    FilterChip("A week", type == WeekType.A, { vm.update { it.withWeekType(m.today, WeekType.A) } }, Modifier.padding(start = 4.dp))
+                    FilterChip("B week", type == WeekType.B, { vm.update { it.withWeekType(m.today, WeekType.B) } }, Modifier.padding(start = 4.dp))
+                }
+                Text(
+                    "Targets change at the check-in on the Sunday that ends a B week. Next: ${m.nextCheckIn.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))}.",
+                    style = FuelType.Meta, color = FuelColors.Muted, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                )
+            }
+            NumberRow("Max target change per check-in", st.maxChangePerCheckInKcal, "kcal") { v -> if (v in 50.0..500.0) vm.update { it.copy(maxChangePerCheckInKcal = v) } }
             NumberRow("Calorie floor", st.calorieFloorKcal, "kcal") { v -> if (v in 1000.0..4000.0) vm.update { it.copy(calorieFloorKcal = v) } }
         }
 

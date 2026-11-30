@@ -131,7 +131,7 @@ private fun MaintenanceCard(m: ModelState) {
         val b = m.balance
         Text(
             if (intake.isNotEmpty() && b != null) "Avg intake ${fmt(intake.average())} + trend ${String.format(Locale.US, "%+.2f", b.slope.kgPerDay * 7)} kg/wk · last 28 days"
-            else "Adapts weekly from logged intake and the weight trend. Starts from ${fmt(m.phase.startingMaintenanceKcal)} kcal.",
+            else "Adapts at each check-in (every second Sunday) from logged intake and the weight trend. Starts from ${fmt(m.phase.startingMaintenanceKcal)} kcal.",
             style = FuelType.Meta, color = FuelColors.Muted, modifier = Modifier.padding(top = 6.dp),
         )
     }
@@ -141,7 +141,7 @@ private fun MaintenanceCard(m: ModelState) {
 private fun TargetCard(m: ModelState) {
     val z = m.zoneToday?.display()
     FuelCard {
-        Text("Today's target", style = FuelType.Meta, color = FuelColors.Muted)
+        Text("Target until ${m.nextCheckIn.format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH))}", style = FuelType.Meta, color = FuelColors.Muted)
         if (z == null) {
             Text("Weigh in once in this phase to get a calorie zone.", style = FuelType.Small, color = FuelColors.Ink2, modifier = Modifier.padding(top = 4.dp))
             return@FuelCard

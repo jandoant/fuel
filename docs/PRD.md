@@ -126,7 +126,7 @@ All constants below are defaults; keep them in one place.
 ### 6.4 Goal → calorie zone
 - Goal = range in **% body weight per week** (presets: Maintain, Lose 0.25–0.5 %, Lose 0.5–1.0 %, Gain 0.25–0.5 %).
 - `kcal_delta = pct/100 × trendWeight × 7700 / 7` for both range ends → **calorie zone** `[low, high]`; daily **target = midpoint**.
-- Daily target changes are capped (default **±50 kcal/day**); never below the **calorie floor** (default 1,800, configurable). Warn if the actual loss rate stays faster than 1 %/week.
+- Targets change only at the fortnightly cycle check-in (decision #40); changes are capped (default **±200 kcal per check-in**); never below the **calorie floor** (default 1,800, configurable). Warn if the actual loss rate stays faster than 1 %/week.
 - Future (planned) days use the current zone; when the model updates, planned days are re-evaluated and flagged if they fall outside — the plan itself is never changed automatically.
 
 ### 6.5 Macro and fiber targets
@@ -140,7 +140,9 @@ For each of calories, protein, fat, carbs, fiber:
 - `X short` / `X over` — planned total outside the zone (orange).
 - `eaten X over` — eaten alone already exceeds the maximum (red + warning icon; big calorie number switches to "Over goal by").
 
-### 6.7 Weekly check-in (feedback + adaptation)
+### 6.7 Check-in (feedback + adaptation)
+Decision #40: weeks alternate A/B. Every second Sunday (end of a B week) a **cycle check-in** compares the last 14 days with the 14 before and sets new targets; the Sunday in between is a **review** (on track?) without target changes. Screens: `CheckIn.dc.html`, `CheckInReview.dc.html`.
+
 1. **Goal reached?** Actual rate (trend, %/week) vs goal range; projection to a goal weight.
 2. **Plan or execution?** Daily averages planned vs eaten for calories, protein, fat, carbs (vs dynamic zone) and fiber, with "days in range" counts. Diagnosis matrix:
    - Ate on target + rate on target → no change.

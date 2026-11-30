@@ -90,7 +90,7 @@ class UiLogicTest {
 
     @Test fun `goal labels`() {
         assertEquals("Maintain", goalLabel(GoalRange.MAINTAIN))
-        assertEquals("Lose 0.25–0.5 %", goalLabel(GoalRange.LOSE_0_25_TO_0_5))
+        assertEquals("Lose 0.2–0.5 %", goalLabel(GoalRange.LOSE_0_2_TO_0_5))
         assertEquals("Gain 0.25–0.5 %", goalLabel(GoalRange.GAIN_0_25_TO_0_5))
     }
 }
