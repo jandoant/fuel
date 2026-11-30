@@ -26,16 +26,16 @@ interface EatenEntrySink {
     /** The entry is eaten (new, edited, or ticked): write or update its NutritionRecord. */
     fun upsert(entry: PlanEntry)
     /** The entry was un-ticked or deleted: delete its NutritionRecord. */
-    fun remove(entryId: Long)
+    fun remove(entryId: String)
 
     object None : EatenEntrySink {
         override fun upsert(entry: PlanEntry) = Unit
-        override fun remove(entryId: Long) = Unit
+        override fun remove(entryId: String) = Unit
     }
 }
 
 /** An ingredient to add: food + unit + amount, before it is stored. */
-data class PortionDraft(val foodId: Long, val unitId: Long, val amount: Double)
+data class PortionDraft(val foodId: String, val unitId: String, val amount: Double)
 
 fun Portion.toDraft() = PortionDraft(food.id, unit.id, amount)
 
@@ -58,10 +58,10 @@ class PlanRepository(
 
     fun observeDay(date: LocalDate): Flow<List<PlanEntry>> = observeRange(date, date)
 
-    suspend fun range(from: LocalDate, to: LocalDate, catalog: Map<Long, Food>): List<PlanEntry> =
+    suspend fun range(from: LocalDate, to: LocalDate, catalog: Map<String, Food>): List<PlanEntry> =
         assemble(dao.entries(from.toEpochDay(), to.toEpochDay()), dao.ingredients(from.toEpochDay(), to.toEpochDay()), catalog)
 
-    suspend fun entry(id: Long): PlanEntry? {
+    suspend fun entry(id: String): PlanEntry? {
         val e = dao.entry(id) ?: return null
         val ing = dao.ingredientsOf(id)
         val cat = ing.mapNotNull { foods.get(it.foodId) }.associateBy { it.id }
@@ -70,7 +70,7 @@ class PlanRepository(
 
     // --- Adding ---
 
-    suspend fun addSingle(date: LocalDate, slotId: String, portion: PortionDraft, eaten: Boolean = false): Long {
+    suspend fun addSingle(date: LocalDate, slotId: String, portion: PortionDraft, eaten: Boolean = false): String {
         val food = foods.get(portion.foodId) ?: error("Unknown food ${portion.foodId}")
         val id = db.tx {
             val entryId = dao.insertEntry(
@@ -89,7 +89,7 @@ class PlanRepository(
      * Plans a recipe: the entry gets its **own copy** of the ingredients ([portions], possibly adjusted in the add
      * sheet). The template snapshot is stored to show "edited" later; the template itself is never touched.
      */
-    suspend fun addRecipe(date: LocalDate, slotId: String, template: RecipeTemplate, portions: List<PortionDraft>, eaten: Boolean = false): Long {
+    suspend fun addRecipe(date: LocalDate, slotId: String, template: RecipeTemplate, portions: List<PortionDraft>, eaten: Boolean = false): String {
         val id = db.tx {
             val entryId = dao.insertEntry(
                 PlanEntryEntity(date = date.toEpochDay(), slotId = slotId, kind = EntryKind.RECIPE.name, name = template.name,
@@ -106,21 +106,21 @@ class PlanRepository(
 
     // --- Editing ---
 
-    suspend fun setEaten(entryId: Long, eaten: Boolean) {
+    suspend fun setEaten(entryId: String, eaten: Boolean) {
         val e = dao.entry(entryId) ?: return
         dao.updateEntry(e.copy(eaten = eaten, updatedAt = now()))
         afterChange(entryId)
     }
 
     /** Sets or clears the "Uncertain" tag (decision #43). */
-    suspend fun setEstimate(entryId: Long, estimate: Boolean) {
+    suspend fun setEstimate(entryId: String, estimate: Boolean) {
         val e = dao.entry(entryId) ?: return
         dao.updateEntry(e.copy(estimate = estimate, updatedAt = now()))
         afterChange(entryId)
     }
 
     /** Changes one ingredient's unit/amount (amount is clamped to the unit's range). */
-    suspend fun updatePortion(ingredientId: Long, entryId: Long, unit: ServingUnit, amount: Double) {
+    suspend fun updatePortion(ingredientId: String, entryId: String, unit: ServingUnit, amount: Double) {
         val row = dao.ingredientsOf(entryId).firstOrNull { it.id == ingredientId } ?: return
         db.tx {
             dao.updateIngredient(row.copy(unitId = unit.id, amount = Amounts.clamp(amount, unit)))
@@ -129,7 +129,7 @@ class PlanRepository(
         afterChange(entryId)
     }
 
-    suspend fun addIngredient(entryId: Long, portion: PortionDraft) {
+    suspend fun addIngredient(entryId: String, portion: PortionDraft) {
         db.tx {
             val order = (dao.ingredientsOf(entryId).maxOfOrNull { it.sortOrder } ?: -1) + 1
             dao.insertIngredients(listOf(EntryIngredientEntity(entryId = entryId, foodId = portion.foodId, unitId = portion.unitId, amount = portion.amount, sortOrder = order)))
@@ -140,7 +140,7 @@ class PlanRepository(
     }
 
     /** Removing the last ingredient deletes the entry. */
-    suspend fun removeIngredient(entryId: Long, ingredientId: Long) {
+    suspend fun removeIngredient(entryId: String, ingredientId: String) {
         val remaining = db.tx {
             dao.deleteIngredient(ingredientId)
             dao.ingredientsOf(entryId).size
@@ -148,12 +148,12 @@ class PlanRepository(
         if (remaining == 0) deleteEntry(entryId) else afterChange(entryId)
     }
 
-    suspend fun deleteEntry(entryId: Long) {
+    suspend fun deleteEntry(entryId: String) {
         dao.deleteEntry(entryId)
         sink.remove(entryId)
     }
 
-    suspend fun moveEntry(entryId: Long, date: LocalDate, slotId: String) {
+    suspend fun moveEntry(entryId: String, date: LocalDate, slotId: String) {
         val e = dao.entry(entryId) ?: return
         dao.updateEntry(e.copy(date = date.toEpochDay(), slotId = slotId, sortOrder = dao.nextSortOrder(date.toEpochDay(), slotId), updatedAt = now()))
         afterChange(entryId)
@@ -163,7 +163,7 @@ class PlanRepository(
      * Copies entries to [toDate] as new, planned (not eaten) entries with their own ingredient copies. They keep
      * their meal slot unless [toSlot] is given. Returns the new ids (for Undo).
      */
-    suspend fun copy(entries: List<PlanEntry>, toDate: LocalDate, toSlot: String? = null): List<Long> = db.tx {
+    suspend fun copy(entries: List<PlanEntry>, toDate: LocalDate, toSlot: String? = null): List<String> = db.tx {
         entries.map { e ->
             val slot = toSlot ?: e.slotId
             val id = dao.insertEntry(
@@ -177,13 +177,13 @@ class PlanRepository(
         }
     }
 
-    suspend fun deleteEntries(ids: List<Long>) = ids.forEach { deleteEntry(it) }
+    suspend fun deleteEntries(ids: List<String>) = ids.forEach { deleteEntry(it) }
 
     /**
      * "Save changes to template…": the template takes this entry's ingredients. Other planned entries keep their
      * own copies. This entry's snapshot is refreshed so it no longer shows "edited".
      */
-    suspend fun saveEntryToTemplate(entryId: Long) {
+    suspend fun saveEntryToTemplate(entryId: String) {
         val e = dao.entry(entryId) ?: return
         val templateId = e.templateId ?: return
         val ing = dao.ingredientsOf(entryId)
@@ -203,13 +203,13 @@ class PlanRepository(
         dao.upsertSlots(listOf(extra.copy(enabled = enabled, name = name.trim().ifBlank { "Extra" }, order = MealSlot.extraOrderAfter(afterSlotId)).toEntity()))
     }
 
-    private suspend fun afterChange(entryId: Long) {
+    private suspend fun afterChange(entryId: String) {
         val e = entry(entryId) ?: return
         if (e.eaten) sink.upsert(e) else sink.remove(entryId)
     }
 
     companion object {
-        fun assemble(entries: List<PlanEntryEntity>, ingredients: List<EntryIngredientEntity>, catalog: Map<Long, Food>): List<PlanEntry> {
+        fun assemble(entries: List<PlanEntryEntity>, ingredients: List<EntryIngredientEntity>, catalog: Map<String, Food>): List<PlanEntry> {
             val byEntry = ingredients.groupBy { it.entryId }
             return entries.map { e ->
                 val portions = byEntry[e.id].orEmpty().sortedBy { it.sortOrder }.mapNotNull { i ->

@@ -38,9 +38,9 @@ class VoiceInputTest {
         assertEquals(emptyList(), VoiceParser.parse("und"))
     }
 
-    private val g = ServingUnit(1, "g", 1.0, 10.0, 1.0, 2000.0, false, UnitSource.BUILT_IN)
-    private val el = ServingUnit(2, "EL (10 g)", 10.0, 1.0, 1.0, 10.0)
-    private val medium = ServingUnit(3, "medium (120 g)", 120.0, 0.5, 0.5, 6.0, isDefault = true)
+    private val g = ServingUnit("1", "g", 1.0, 10.0, 1.0, 2000.0, false, UnitSource.BUILT_IN)
+    private val el = ServingUnit("2", "EL (10 g)", 10.0, 1.0, 1.0, 10.0)
+    private val medium = ServingUnit("3", "medium (120 g)", 120.0, 0.5, 0.5, 6.0, isDefault = true)
 
     @Test fun `mass units go to grams`() {
         val r = VoiceResolver.resolve(SpokenItem(0.5, SpokenUnit.KILOGRAM, "kartoffeln"), listOf(g, medium))

@@ -31,9 +31,9 @@ import kotlin.test.assertTrue
 
 class UiLogicTest {
     private val day = LocalDate.of(2026, 11, 26)
-    private val food = Food(1, "Skyr", null, null, FoodSource.CUSTOM,
+    private val food = Food("1", "Skyr", null, null, FoodSource.CUSTOM,
         Nutrients.of(Nutrient.ENERGY to 100.0, Nutrient.PROTEIN to 10.0, Nutrient.FAT to 2.0, Nutrient.CARBS to 5.0), Nutrients.ZERO, false,
-        listOf(ServingUnit.grams(1, isDefault = true)))
+        listOf(ServingUnit.grams("1", isDefault = true)))
 
     private fun entry(id: Long, slot: String, grams: Double, eaten: Boolean) =
         PlanEntry(id, day, slot, EntryKind.SINGLE, "Skyr", null, listOf(Portion(id, food, food.units[0], grams)), eaten, 0, null)
@@ -81,8 +81,8 @@ class UiLogicTest {
 
     @Test fun `recipe filters`() {
         val r = listOf(
-            RecipeTemplate(1, "Overnight oats", setOf(RecipeTag.BREAKFAST), true, emptyList()),
-            RecipeTemplate(2, "Lentil curry", setOf(RecipeTag.MAIN), false, emptyList()),
+            RecipeTemplate("1", "Overnight oats", setOf(RecipeTag.BREAKFAST), true, emptyList()),
+            RecipeTemplate("2", "Lentil curry", setOf(RecipeTag.MAIN), false, emptyList()),
         )
         assertEquals(listOf(1L), filterRecipes(r, "", 1).map { it.id })
         assertEquals(listOf(2L), filterRecipes(r, "", 3).map { it.id })

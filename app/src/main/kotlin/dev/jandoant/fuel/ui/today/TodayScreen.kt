@@ -95,7 +95,7 @@ data class TodayUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayViewModel(c: AppContainer, onAddIngredient: (Long) -> Unit) : ViewModel() {
     val actions = EntryActionsHandler(c.plan, c.messages, viewModelScope) { onAddIngredient(it.id) }
-    val expanded = MutableStateFlow<Long?>(null)
+    val expanded = MutableStateFlow<String?>(null)
 
     private val today = c.model.state.map { it?.today ?: LocalDate.now() }.distinctUntilChanged()
 
@@ -111,7 +111,7 @@ class TodayViewModel(c: AppContainer, onAddIngredient: (Long) -> Unit) : ViewMod
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun toggleExpanded(id: Long) { expanded.value = if (expanded.value == id) null else id }
+    fun toggleExpanded(id: String) { expanded.value = if (expanded.value == id) null else id }
 }
 
 /** Today (PRD §7.1, Main.dc.html). Always today — no day switching. */

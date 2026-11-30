@@ -47,7 +47,7 @@ class FoodRepository(
     private val dao = db.foodDao()
 
     /** Every food including hidden ones, keyed by id — plan entries and recipes resolve their foods here. */
-    val catalog: Flow<Map<Long, Food>> = combine(dao.observeAllIncludingHidden(), dao.observeAllUnits()) { foods, units ->
+    val catalog: Flow<Map<String, Food>> = combine(dao.observeAllIncludingHidden(), dao.observeAllUnits()) { foods, units ->
         val byFood = units.groupBy { it.foodId }
         foods.associate { it.id to it.toDomain(byFood[it.id].orEmpty()) }
     }
@@ -66,9 +66,9 @@ class FoodRepository(
         rows.mapNotNull { r -> cat[r.foodId]?.let { f -> Portion(r.ingredientId, f, f.unit(r.unitId), r.amount) } }
     }
 
-    fun observe(id: Long): Flow<Food?> = catalog.map { it[id] }
+    fun observe(id: String): Flow<Food?> = catalog.map { it[id] }
 
-    suspend fun get(id: Long): Food? {
+    suspend fun get(id: String): Food? {
         val f = dao.byId(id) ?: return null
         return f.toDomain(dao.unitsFor(listOf(id)))
     }
@@ -130,7 +130,7 @@ class FoodRepository(
         get(id)!!
     }
 
-    suspend fun createCustom(name: String, brand: String?, per100g: Nutrients, units: List<UnitDraft>): Long = db.tx {
+    suspend fun createCustom(name: String, brand: String?, per100g: Nutrients, units: List<UnitDraft>): String = db.tx {
         val id = dao.insert(
             FoodEntity(name = name.trim(), brand = brand?.trim()?.ifBlank { null }, source = FoodSource.CUSTOM.name,
                 nutrientsJson = DbJson.encode(per100g), createdAt = now()),
@@ -140,27 +140,27 @@ class FoodRepository(
         id
     }
 
-    suspend fun updateCustom(id: Long, name: String, brand: String?, per100g: Nutrients) {
+    suspend fun updateCustom(id: String, name: String, brand: String?, per100g: Nutrients) {
         val f = dao.byId(id) ?: return
         dao.update(f.copy(name = name.trim(), brand = brand?.trim()?.ifBlank { null }, nutrientsJson = DbJson.encode(per100g)))
     }
 
     /** "Fill in": local override for missing or wrong values. */
-    suspend fun setOverrides(id: Long, overrides: Nutrients) {
+    suspend fun setOverrides(id: String, overrides: Nutrients) {
         val f = dao.byId(id) ?: return
         dao.update(f.copy(overridesJson = DbJson.encode(overrides)))
     }
 
-    suspend fun setFavourite(id: Long, fav: Boolean) = dao.setFavourite(id, fav)
+    suspend fun setFavourite(id: String, fav: Boolean) = dao.setFavourite(id, fav)
 
     /** Foods stay in the database (entries reference them) but disappear from lists. */
-    suspend fun hide(id: Long) = dao.hide(id)
+    suspend fun hide(id: String) = dao.hide(id)
 
-    suspend fun touch(ids: Collection<Long>) = dao.touch(ids, now())
+    suspend fun touch(ids: Collection<String>) = dao.touch(ids, now())
 
     // --- Serving units (PRD §7.3) ---
 
-    suspend fun addUnit(foodId: Long, name: String, grams: Double) {
+    suspend fun addUnit(foodId: String, name: String, grams: Double) {
         val existing = dao.unitsFor(listOf(foodId))
         val step = Amounts.suggestedStep(grams)
         dao.insertUnit(
@@ -170,7 +170,7 @@ class FoodRepository(
     }
 
     /** Saves edits; the gram unit keeps its name and weight (only step and range are editable). */
-    suspend fun updateUnit(unit: ServingUnit, foodId: Long) {
+    suspend fun updateUnit(unit: ServingUnit, foodId: String) {
         val current = dao.unitsFor(listOf(foodId))
         val row = current.firstOrNull { it.id == unit.id } ?: return
         val locked = row.source == UnitSource.BUILT_IN.name
@@ -189,13 +189,13 @@ class FoodRepository(
         )
     }
 
-    suspend fun setDefaultUnit(foodId: Long, unitId: Long) {
+    suspend fun setDefaultUnit(foodId: String, unitId: String) {
         val units = dao.unitsFor(listOf(foodId))
         dao.updateUnits(units.map { it.copy(isDefault = it.id == unitId) })
     }
 
     /** Returns false when the unit cannot be removed (the gram unit, or still used by entries/recipes). */
-    suspend fun removeUnit(foodId: Long, unitId: Long): Boolean = db.tx {
+    suspend fun removeUnit(foodId: String, unitId: String): Boolean = db.tx {
         val units = dao.unitsFor(listOf(foodId))
         val row = units.firstOrNull { it.id == unitId } ?: return@tx false
         if (row.source == UnitSource.BUILT_IN.name) return@tx false
@@ -222,7 +222,7 @@ class FoodRepository(
             return out
         }
 
-        fun UnitDraft.toEntity(foodId: Long, order: Int) =
-            ServingUnitEntity(0, foodId, name, grams, step, min, max, isDefault, source.name, order)
+        fun UnitDraft.toEntity(foodId: String, order: Int) =
+            ServingUnitEntity(foodId = foodId, name = name, grams = grams, step = step, min = min, max = max, isDefault = isDefault, source = source.name, sortOrder = order)
     }
 }

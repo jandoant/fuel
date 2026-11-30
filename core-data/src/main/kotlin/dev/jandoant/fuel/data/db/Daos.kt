@@ -22,13 +22,13 @@ interface FoodDao {
     suspend fun all(): List<FoodEntity>
 
     @Query("SELECT * FROM food WHERE id = :id")
-    suspend fun byId(id: Long): FoodEntity?
+    suspend fun byId(id: String): FoodEntity?
 
     @Query("SELECT * FROM food WHERE id = :id")
-    fun observe(id: Long): Flow<FoodEntity?>
+    fun observe(id: String): Flow<FoodEntity?>
 
     @Query("SELECT * FROM food WHERE id IN (:ids)")
-    suspend fun byIds(ids: Collection<Long>): List<FoodEntity>
+    suspend fun byIds(ids: Collection<String>): List<FoodEntity>
 
     @Query("SELECT * FROM food WHERE barcode = :barcode LIMIT 1")
     suspend fun byBarcode(barcode: String): FoodEntity?
@@ -47,7 +47,8 @@ interface FoodDao {
 
     /**
      * Last time each visible food was added to a day: SQLite takes the bare columns from the row with MAX(id), so
-     * unit and amount are those of the latest entry ingredient (ids grow with every add).
+     * unit and amount are those of the latest entry ingredient (UUIDv7 ids, and the legacy ids before them, sort by
+     * age).
      */
     @Query(
         """SELECT ei.foodId AS foodId, ei.unitId AS unitId, ei.amount AS amount, MAX(ei.id) AS ingredientId
@@ -56,40 +57,43 @@ interface FoodDao {
     )
     fun observeLastAdded(): Flow<List<LastAddedRow>>
 
-    @Insert suspend fun insert(food: FoodEntity): Long
+    @Insert suspend fun insertRow(food: FoodEntity)
+    /** Inserts [food] and returns its id (made on the device since v3). */
+    suspend fun insert(food: FoodEntity): String { insertRow(food); return food.id }
     @Update suspend fun update(food: FoodEntity)
 
     @Query("UPDATE food SET lastUsedAt = :at WHERE id IN (:ids)")
-    suspend fun touch(ids: Collection<Long>, at: Long)
+    suspend fun touch(ids: Collection<String>, at: Long)
 
     @Query("UPDATE food SET favourite = :fav WHERE id = :id")
-    suspend fun setFavourite(id: Long, fav: Boolean)
+    suspend fun setFavourite(id: String, fav: Boolean)
 
     @Query("UPDATE food SET hidden = 1 WHERE id = :id")
-    suspend fun hide(id: Long)
+    suspend fun hide(id: String)
 
     @Query("SELECT * FROM serving_unit WHERE foodId IN (:foodIds) ORDER BY sortOrder")
-    suspend fun unitsFor(foodIds: Collection<Long>): List<ServingUnitEntity>
+    suspend fun unitsFor(foodIds: Collection<String>): List<ServingUnitEntity>
 
     @Query("SELECT * FROM serving_unit ORDER BY foodId, sortOrder")
     fun observeAllUnits(): Flow<List<ServingUnitEntity>>
 
     @Query("SELECT * FROM serving_unit WHERE foodId = :foodId ORDER BY sortOrder")
-    fun observeUnits(foodId: Long): Flow<List<ServingUnitEntity>>
+    fun observeUnits(foodId: String): Flow<List<ServingUnitEntity>>
 
     @Query("SELECT * FROM serving_unit")
     suspend fun allUnits(): List<ServingUnitEntity>
 
-    @Insert suspend fun insertUnits(units: List<ServingUnitEntity>): List<Long>
-    @Insert suspend fun insertUnit(unit: ServingUnitEntity): Long
+    @Insert suspend fun insertUnits(units: List<ServingUnitEntity>)
+    @Insert suspend fun insertUnitRow(unit: ServingUnitEntity)
+    suspend fun insertUnit(unit: ServingUnitEntity): String { insertUnitRow(unit); return unit.id }
     @Update suspend fun updateUnits(units: List<ServingUnitEntity>)
     @Delete suspend fun deleteUnit(unit: ServingUnitEntity)
 
     @Query("SELECT COUNT(*) FROM entry_ingredient WHERE unitId = :unitId")
-    suspend fun entryUsesOfUnit(unitId: Long): Int
+    suspend fun entryUsesOfUnit(unitId: String): Int
 
     @Query("SELECT COUNT(*) FROM recipe_ingredient WHERE unitId = :unitId")
-    suspend fun recipeUsesOfUnit(unitId: Long): Int
+    suspend fun recipeUsesOfUnit(unitId: String): Int
 }
 
 @Dao
@@ -101,7 +105,7 @@ interface RecipeDao {
     suspend fun all(): List<RecipeEntity>
 
     @Query("SELECT * FROM recipe WHERE id = :id")
-    suspend fun byId(id: Long): RecipeEntity?
+    suspend fun byId(id: String): RecipeEntity?
 
     @Query("SELECT * FROM recipe_ingredient ORDER BY recipeId, sortOrder")
     fun observeAllIngredients(): Flow<List<RecipeIngredientEntity>>
@@ -110,35 +114,36 @@ interface RecipeDao {
     suspend fun allIngredients(): List<RecipeIngredientEntity>
 
     @Query("SELECT * FROM recipe_ingredient WHERE recipeId = :id ORDER BY sortOrder")
-    suspend fun ingredients(id: Long): List<RecipeIngredientEntity>
+    suspend fun ingredients(id: String): List<RecipeIngredientEntity>
 
     @Query("SELECT templateId AS id, COUNT(*) AS n FROM plan_entry WHERE templateId IS NOT NULL GROUP BY templateId")
     fun observeUsage(): Flow<List<IdCount>>
 
     @Query("SELECT COUNT(*) FROM plan_entry WHERE templateId = :id")
-    suspend fun usage(id: Long): Int
+    suspend fun usage(id: String): Int
 
-    @Insert suspend fun insert(r: RecipeEntity): Long
+    @Insert suspend fun insertRow(r: RecipeEntity)
+    suspend fun insert(r: RecipeEntity): String { insertRow(r); return r.id }
     @Update suspend fun update(r: RecipeEntity)
 
     @Query("DELETE FROM recipe WHERE id = :id")
-    suspend fun delete(id: Long)
+    suspend fun delete(id: String)
 
     @Query("DELETE FROM recipe_ingredient WHERE recipeId = :id")
-    suspend fun clearIngredients(id: Long)
+    suspend fun clearIngredients(id: String)
 
     @Insert suspend fun insertIngredients(list: List<RecipeIngredientEntity>)
 
     @Transaction
-    suspend fun replaceIngredients(id: Long, list: List<RecipeIngredientEntity>) {
+    suspend fun replaceIngredients(id: String, list: List<RecipeIngredientEntity>) {
         clearIngredients(id)
         insertIngredients(list)
     }
 }
 
-data class IdCount(val id: Long, val n: Int)
+data class IdCount(val id: String, val n: Int)
 
-data class LastAddedRow(val foodId: Long, val unitId: Long, val amount: Double, val ingredientId: Long)
+data class LastAddedRow(val foodId: String, val unitId: String, val amount: Double, val ingredientId: String)
 
 @Dao
 interface PlanDao {
@@ -166,7 +171,7 @@ interface PlanDao {
     fun observeAllIngredients(): Flow<List<EntryIngredientEntity>>
 
     @Query("SELECT * FROM plan_entry WHERE id = :id")
-    suspend fun entry(id: Long): PlanEntryEntity?
+    suspend fun entry(id: String): PlanEntryEntity?
 
     @Query("SELECT * FROM entry_ingredient WHERE entryId IN (SELECT id FROM plan_entry WHERE date BETWEEN :from AND :to) ORDER BY entryId, sortOrder")
     fun observeIngredients(from: Long, to: Long): Flow<List<EntryIngredientEntity>>
@@ -175,7 +180,7 @@ interface PlanDao {
     suspend fun ingredients(from: Long, to: Long): List<EntryIngredientEntity>
 
     @Query("SELECT * FROM entry_ingredient WHERE entryId = :entryId ORDER BY sortOrder")
-    suspend fun ingredientsOf(entryId: Long): List<EntryIngredientEntity>
+    suspend fun ingredientsOf(entryId: String): List<EntryIngredientEntity>
 
     @Query("SELECT * FROM entry_ingredient")
     suspend fun allIngredients(): List<EntryIngredientEntity>
@@ -183,17 +188,18 @@ interface PlanDao {
     @Query("SELECT COALESCE(MAX(sortOrder), -1) + 1 FROM plan_entry WHERE date = :date AND slotId = :slotId")
     suspend fun nextSortOrder(date: Long, slotId: String): Int
 
-    @Insert suspend fun insertEntry(e: PlanEntryEntity): Long
+    @Insert suspend fun insertEntryRow(e: PlanEntryEntity)
+    suspend fun insertEntry(e: PlanEntryEntity): String { insertEntryRow(e); return e.id }
     @Update suspend fun updateEntry(e: PlanEntryEntity)
 
     @Query("DELETE FROM plan_entry WHERE id = :id")
-    suspend fun deleteEntry(id: Long)
+    suspend fun deleteEntry(id: String)
 
     @Insert suspend fun insertIngredients(list: List<EntryIngredientEntity>)
     @Update suspend fun updateIngredient(i: EntryIngredientEntity)
 
     @Query("DELETE FROM entry_ingredient WHERE id = :id")
-    suspend fun deleteIngredient(id: Long)
+    suspend fun deleteIngredient(id: String)
 
     @Query("SELECT DISTINCT date FROM plan_entry WHERE eaten = 1")
     fun observeLoggedDays(): Flow<List<Long>>
@@ -235,7 +241,8 @@ interface ModelDao {
     @Query("SELECT * FROM phase ORDER BY startDate")
     suspend fun phases(): List<PhaseEntity>
 
-    @Insert suspend fun insertPhase(p: PhaseEntity): Long
+    @Insert suspend fun insertPhaseRow(p: PhaseEntity)
+    suspend fun insertPhase(p: PhaseEntity): String { insertPhaseRow(p); return p.id }
     @Update suspend fun updatePhase(p: PhaseEntity)
 
     @Upsert suspend fun upsertSnapshots(list: List<ModelSnapshotEntity>)

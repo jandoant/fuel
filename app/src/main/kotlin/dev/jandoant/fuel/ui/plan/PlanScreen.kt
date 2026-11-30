@@ -105,7 +105,7 @@ data class PlanUiState(
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlanViewModel(private val c: AppContainer, initial: LocalDate?, onAddIngredient: (Long) -> Unit) : ViewModel() {
     val selected = MutableStateFlow(initial ?: LocalDate.now())
-    val expanded = MutableStateFlow<Long?>(null)
+    val expanded = MutableStateFlow<String?>(null)
     val actions = EntryActionsHandler(c.plan, c.messages, viewModelScope) { onAddIngredient(it.id) }
 
     private val weekStart = selected.map { it.previousOrSame(DayOfWeek.MONDAY) }.distinctUntilChanged()
@@ -127,7 +127,7 @@ class PlanViewModel(private val c: AppContainer, initial: LocalDate?, onAddIngre
 
     fun select(d: LocalDate) { selected.value = d }
     fun shiftWeek(weeks: Long) { selected.value = selected.value.plusWeeks(weeks) }
-    fun toggleExpanded(id: Long) { expanded.value = if (expanded.value == id) null else id }
+    fun toggleExpanded(id: String) { expanded.value = if (expanded.value == id) null else id }
 
     fun copyDay(from: LocalDate, entries: List<PlanEntry>, to: LocalDate) = viewModelScope.launch {
         val ids = c.plan.copy(entries, to)

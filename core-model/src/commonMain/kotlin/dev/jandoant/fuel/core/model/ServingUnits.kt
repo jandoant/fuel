@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.core.model
 
+import dev.jandoant.fuel.core.sync.Ids
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
@@ -10,7 +11,7 @@ enum class UnitSource { BUILT_IN, OPEN_FOOD_FACTS, USER }
  * step and range are editable. Volume units (ml) count as grams.
  */
 data class ServingUnit(
-    val id: Long,
+    val id: String,
     val name: String,
     val grams: Double,
     val step: Double,
@@ -26,7 +27,7 @@ data class ServingUnit(
     val shortName: String get() = name.substringBefore(" (").trim()
 
     companion object {
-        fun grams(id: Long = 0, step: Double = 10.0, min: Double = 1.0, max: Double? = 2000.0, isDefault: Boolean = false) =
+        fun grams(id: String = Ids.NEW, step: Double = 10.0, min: Double = 1.0, max: Double? = 2000.0, isDefault: Boolean = false) =
             ServingUnit(id, "g", 1.0, step, min, max, isDefault, UnitSource.BUILT_IN)
     }
 }

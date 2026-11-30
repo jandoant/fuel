@@ -117,13 +117,13 @@ enum class AddTarget { PLAN, ENTRY, RECIPE }
     val target: AddTarget = AddTarget.PLAN,
     val date: Long = 0,
     val slotId: String = "",
-    val targetId: Long = 0,
+    val targetId: String = "",
     val voice: Boolean = false,
-    val foodId: Long = 0,
+    val foodId: String = "",
 )
-@Serializable data class FoodDetailRoute(val foodId: Long)
-@Serializable data class FoodEditorRoute(val foodId: Long = 0, val barcode: String? = null, val name: String? = null)
-@Serializable data class RecipeDetailRoute(val recipeId: Long)
+@Serializable data class FoodDetailRoute(val foodId: String)
+@Serializable data class FoodEditorRoute(val foodId: String = "", val barcode: String? = null, val name: String? = null)
+@Serializable data class RecipeDetailRoute(val recipeId: String)
 
 /** Thin wrapper the screens use to move around. */
 class Navigator(private val nav: NavHostController, val openDrawer: () -> Unit) {
