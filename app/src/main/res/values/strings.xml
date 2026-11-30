@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Fuel</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_description">Add food to today: meal picked by time of day, voice entry and recent foods</string>
+    <string name="widget_add_food">Add food</string>
+    <string name="widget_voice">Add food by voice</string>
+    <string name="widget_recent">Recent</string>
+    <string name="widget_slot_cd">Meal: %1$s. Tap to change</string>
+</resources>
