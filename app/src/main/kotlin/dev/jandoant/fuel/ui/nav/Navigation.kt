@@ -64,6 +64,7 @@ import dev.jandoant.fuel.ui.components.FuelIcons
 import dev.jandoant.fuel.ui.components.fmt
 import dev.jandoant.fuel.ui.components.fmt1
 import dev.jandoant.fuel.ui.energy.EnergyScreen
+import dev.jandoant.fuel.ui.energy.StartingCaloriesScreen
 import dev.jandoant.fuel.ui.food.FoodDetailScreen
 import dev.jandoant.fuel.ui.food.FoodEditorScreen
 import dev.jandoant.fuel.ui.myfoods.MyFoodsScreen
@@ -100,6 +101,8 @@ import java.time.format.DateTimeFormatter
 @Serializable object MyFoodsRoute
 @Serializable object TargetsRoute
 @Serializable object SettingsRoute
+/** Starting-calories questionnaire (decision #41); [fresh] = before "Start fresh from today". */
+@Serializable data class StartingCaloriesRoute(val fresh: Boolean = false)
 
 /** Where "Add food" puts the food: a plan slot, a planned entry's own copy, or a recipe template. */
 enum class AddTarget { PLAN, ENTRY, RECIPE }
@@ -216,6 +219,7 @@ fun FuelRoot(quickAdd: StateFlow<QuickAddLaunch?> = MutableStateFlow(null), onQu
                 composable<MyFoodsRoute> { MyFoodsScreen(navigator) }
                 composable<TargetsRoute> { TargetsScreen(navigator) }
                 composable<SettingsRoute> { SettingsScreen(navigator) }
+                composable<StartingCaloriesRoute> { StartingCaloriesScreen(navigator, it.toRoute<StartingCaloriesRoute>().fresh) }
                 composable<AddFoodRoute> { AddFoodScreen(navigator, it.toRoute()) }
                 composable<FoodDetailRoute> { FoodDetailScreen(navigator, it.toRoute<FoodDetailRoute>().foodId) }
                 composable<FoodEditorRoute> { FoodEditorScreen(navigator, it.toRoute()) }

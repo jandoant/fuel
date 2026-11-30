@@ -36,10 +36,12 @@ import dev.jandoant.fuel.ui.components.SectionTitle
 import dev.jandoant.fuel.ui.components.Series
 import dev.jandoant.fuel.ui.components.StatusChip
 import dev.jandoant.fuel.ui.components.TimeChart
+import dev.jandoant.fuel.ui.components.TextLink
 import dev.jandoant.fuel.ui.components.Tone
 import dev.jandoant.fuel.ui.components.fmt
 import dev.jandoant.fuel.ui.components.fmt1
 import dev.jandoant.fuel.ui.nav.CheckInRoute
+import dev.jandoant.fuel.ui.nav.StartingCaloriesRoute
 import dev.jandoant.fuel.ui.nav.Navigator
 import dev.jandoant.fuel.ui.nav.appContainer
 import dev.jandoant.fuel.ui.theme.FuelColors
@@ -69,7 +71,7 @@ fun EnergyScreen(nav: Navigator) {
             if ((model?.checkIns?.size ?: 0) > 0) SecondaryButton("Check-in", { nav.go(CheckInRoute()) })
         }
         val m = model ?: return@Column
-        MaintenanceCard(m)
+        MaintenanceCard(m) { nav.go(StartingCaloriesRoute()) }
         FuelCard {
             SectionTitle("Goal")
             FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -101,7 +103,7 @@ fun EnergyScreen(nav: Navigator) {
 }
 
 @Composable
-private fun MaintenanceCard(m: ModelState) {
+private fun MaintenanceCard(m: ModelState, onEstimateStart: () -> Unit) {
     val est = m.snapshotToday.maintenance
     FuelCard {
         Text("Maintenance", style = FuelType.Meta, color = FuelColors.Muted)
@@ -134,6 +136,7 @@ private fun MaintenanceCard(m: ModelState) {
             else "Adapts at each check-in (every second Sunday) from logged intake and the weight trend. Starts from ${fmt(m.phase.startingMaintenanceKcal)} kcal.",
             style = FuelType.Meta, color = FuelColors.Muted, modifier = Modifier.padding(top = 6.dp),
         )
+        TextLink("Estimate starting calories", onEstimateStart, Modifier.padding(top = 6.dp), style = FuelType.MetaStrong)
     }
 }
 

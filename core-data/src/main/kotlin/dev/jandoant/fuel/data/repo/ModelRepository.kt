@@ -20,6 +20,7 @@ import dev.jandoant.fuel.core.model.GarminCalibrationModel
 import dev.jandoant.fuel.core.model.MacroNumbers
 import dev.jandoant.fuel.core.model.MacroTargets
 import dev.jandoant.fuel.core.model.MicroReferences
+import dev.jandoant.fuel.core.model.MaintenanceEstimate
 import dev.jandoant.fuel.core.model.ModelRun
 import dev.jandoant.fuel.core.model.ModelSettings
 import dev.jandoant.fuel.core.model.Nutrients
@@ -62,6 +63,9 @@ data class DayTotals(
     val eatenEstimateSd: Double = 0.0,
 )
 
+/** A maintenance estimate measured by check-ins between [from] and [to]. */
+data class MeasuredMaintenance(val estimate: MaintenanceEstimate, val from: LocalDate, val to: LocalDate)
+
 /** Everything the model knows right now; the screens derive their state from this. */
 data class ModelState(
     val today: LocalDate,
@@ -100,6 +104,22 @@ data class ModelState(
 
     fun targetsFor(date: LocalDate): MacroTargets? =
         if (!date.isBefore(today)) targetsToday else run.days.firstOrNull { it.date == date }?.macroTargets ?: targetsToday
+
+    /**
+     * Maintenance measured from own data, for the starting-calories questionnaire (decision #41). Before "Start
+     * fresh" it is the current phase (it is about to end); otherwise the previous phase, because the current
+     * phase's own result already builds on its starting value. Null when no check-in has adapted maintenance.
+     */
+    fun measuredMaintenance(forFreshStart: Boolean): MeasuredMaintenance? {
+        if (forFreshStart) {
+            val last = run.updates.lastOrNull { it.adapted } ?: return null
+            return MeasuredMaintenance(run.today.maintenance, phase.startDate, last.windowEnd)
+        }
+        val prev = phases.filter { !it.scaleHistoryOnly && it.startDate.isBefore(phase.startDate) }.maxByOrNull { it.startDate } ?: return null
+        val startSd = settings.modelDefaults().startingMaintenanceSd
+        val snap = snapshots.filter { it.phaseId == prev.id && it.maintenanceSd < startSd - 1 }.maxByOrNull { it.date } ?: return null
+        return MeasuredMaintenance(MaintenanceEstimate(snap.maintenance, snap.maintenanceSd * snap.maintenanceSd), prev.startDate, LocalDate.ofEpochDay(snap.date))
+    }
 
     /** Logged intake (kcal) per logged day before today — the model input. */
     val intakeByDay: Map<LocalDate, Double>
