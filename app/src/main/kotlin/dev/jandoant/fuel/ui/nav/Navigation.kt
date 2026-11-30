@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +53,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import dev.jandoant.fuel.AppContainer
 import dev.jandoant.fuel.FuelApp
+import dev.jandoant.fuel.core.domain.MealSlot
+import dev.jandoant.fuel.core.domain.SlotForTime
 import dev.jandoant.fuel.ui.addfood.AddFoodScreen
 import dev.jandoant.fuel.ui.body.BodyScreen
 import dev.jandoant.fuel.ui.calendar.CalendarScreen
@@ -73,9 +76,15 @@ import dev.jandoant.fuel.ui.theme.FuelColors
 import dev.jandoant.fuel.ui.theme.FuelType
 import dev.jandoant.fuel.ui.today.TodayScreen
 import dev.jandoant.fuel.ui.trends.TrendsScreen
+import dev.jandoant.fuel.widget.QuickAddLaunch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -95,7 +104,18 @@ import java.time.format.DateTimeFormatter
 /** Where "Add food" puts the food: a plan slot, a planned entry's own copy, or a recipe template. */
 enum class AddTarget { PLAN, ENTRY, RECIPE }
 
-@Serializable data class AddFoodRoute(val target: AddTarget = AddTarget.PLAN, val date: Long = 0, val slotId: String = "", val targetId: Long = 0)
+/**
+ * [voice] starts voice entry on open and [foodId] opens that food's portion sheet (both used by the home screen
+ * widget); the user still confirms before anything is added.
+ */
+@Serializable data class AddFoodRoute(
+    val target: AddTarget = AddTarget.PLAN,
+    val date: Long = 0,
+    val slotId: String = "",
+    val targetId: Long = 0,
+    val voice: Boolean = false,
+    val foodId: Long = 0,
+)
 @Serializable data class FoodDetailRoute(val foodId: Long)
 @Serializable data class FoodEditorRoute(val foodId: Long = 0, val barcode: String? = null, val name: String? = null)
 @Serializable data class RecipeDetailRoute(val recipeId: Long)
@@ -141,7 +161,7 @@ private val SECONDARY = listOf(
 )
 
 @Composable
-fun FuelRoot() {
+fun FuelRoot(quickAdd: StateFlow<QuickAddLaunch?> = MutableStateFlow(null), onQuickAddHandled: () -> Unit = {}) {
     val nav = rememberNavController()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -153,6 +173,20 @@ fun FuelRoot() {
             val r = snackbar.showSnackbar(m.text, actionLabel = m.actionLabel, withDismissAction = m.actionLabel == null)
             if (r == SnackbarResult.ActionPerformed) m.action?.invoke()
         }
+    }
+    // Home screen widget: open Add food for today on top of Today, slot by time of day unless picked on the widget.
+    val pending by quickAdd.collectAsStateWithLifecycle()
+    LaunchedEffect(pending) {
+        val launch = pending ?: return@LaunchedEffect
+        snapshotFlow { nav.currentBackStackEntry }.first { it != null } // graph is set
+        val slots = container.plan.slots.first()
+        val slotId = launch.slotId?.takeIf { id -> slots.any { it.id == id && it.enabled } }
+            ?: SlotForTime.pick(LocalTime.now(), slots)?.id
+            ?: MealSlot.SNACKS
+        nav.navigate(AddFoodRoute(AddTarget.PLAN, LocalDate.now().toEpochDay(), slotId, voice = launch.voice, foodId = launch.foodId)) {
+            popUpTo(TodayRoute)
+        }
+        onQuickAddHandled()
     }
     val backStack by nav.currentBackStackEntryAsState()
     val dest = backStack?.destination

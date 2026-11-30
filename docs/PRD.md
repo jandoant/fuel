@@ -281,7 +281,7 @@ Use the visual language of prototype style **D** (see `docs/design-system.md`): 
 - Comparison against a frozen "original plan" ("+245 kcal vs original plan").
 - Calorie shift that keeps the two-week total fixed (decision #42): A/B shift (A weeks +X, B weeks −X kcal/day), later a per-day "hard training" shift paid back by the other days. Activity itself is already in measured maintenance; Garmin calories are never added.
 - Shopping list generation from the plan.
-- Home-screen widget (calories + macros).
+- Home-screen widget showing calories + macros (an "Add food" widget exists, decision #44).
 - Optional cloud sync / desktop view.
 - Contributing missing product data back to Open Food Facts.
 
