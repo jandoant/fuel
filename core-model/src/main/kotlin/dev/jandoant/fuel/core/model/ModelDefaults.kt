@@ -19,12 +19,17 @@ data class ModelDefaults(
     /** CHOICE: "likely range" = ±1 standard error (≈68 %, the usual meaning of "likely"). */
     val likelyRangeZ: Double = 1.0,
 
-    // --- Maintenance (§6.3) ---
-    val maintenanceWindowDays: Int = 28,
+    // --- Maintenance (§6.3), updated once per A+B cycle (decision #40) ---
+    /** Length of one A+B cycle; also the evidence window of a cycle check-in. */
+    val cycleDays: Int = 14,
+    /** A cycle with fewer logged days than this (out of 14, scaled for a shorter window) does not adapt maintenance. */
+    val minLoggedDaysPerCycle: Int = 10,
+    /** Weigh-ins needed in each cycle to compare the two cycle averages; otherwise fall back to a regression. */
+    val minWeighInsPerCycle: Int = 8,
+    /** A check-in whose window holds fewer phase days than this does not adapt (the phase just started). */
+    val minCycleDaysForUpdate: Int = 7,
     /** Bootstrap length: until this many days exist in the phase, the estimate is trusted less. */
     val bootstrapDays: Int = 21,
-    /** Weeks with more missing log days than this do not adapt maintenance. */
-    val maxMissingLogDaysPerWeek: Int = 2,
     /** A weight gap of at least this many days without a weigh-in means "adapt cautiously". */
     val cautiousWeightGapDays: Int = 2,
     /** A weight gap of at least this many days freezes maintenance and holds the target. */
@@ -39,7 +44,8 @@ data class ModelDefaults(
     val loggingNoiseFloorSd: Double = 100.0,
 
     // --- Goal → calorie zone (§6.4) ---
-    val maxDailyTargetChangeKcal: Double = 50.0,
+    /** CHOICE: the target moves at most this much per cycle check-in (the zone keeps its width). */
+    val maxTargetChangePerCheckInKcal: Double = 200.0,
     val calorieFloorKcal: Double = 1800.0,
     /** Warn when the actual loss rate is faster than this (%/week, positive number). */
     val fastLossWarningPctPerWeek: Double = 1.0,
