@@ -23,12 +23,9 @@ data class DayState(
     val micros: MicroReport,
     val entries: List<PlanEntry>,
 ) {
-    /** Some entry is marked as an estimate (decision #43): totals read "about". */
+    /** Some entry is tagged "Uncertain" (decision #43): totals read "about". */
     val hasEstimates: Boolean get() = Estimates.anyEstimate(entries)
     val eatenHasEstimates: Boolean get() = entries.any { it.eaten && it.estimate }
-    /** ± kcal (1 sd, rounded to 10) of the eaten total and of the whole plan from estimates. */
-    val eatenEstimateRange: Int get() = Estimates.roundedRange(Estimates.eatenSd(entries))
-    val plannedEstimateRange: Int get() = Estimates.roundedRange(entries.filter { it.estimate }.sumOf { it.numbers.kcal * it.uncertaintyFraction })
 }
 
 object DayStates {

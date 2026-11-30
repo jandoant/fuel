@@ -50,11 +50,10 @@ abstract class FuelDatabase : RoomDatabase() {
             return b.addMigrations(MIGRATION_1_2).build()
         }
 
-        /** v2: estimate flag and ± range on plan entries (decision #43). */
+        /** v2: "Uncertain" tag on plan entries (decision #43). */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE plan_entry ADD COLUMN estimate INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("ALTER TABLE plan_entry ADD COLUMN uncertaintyPct INTEGER")
             }
         }
     }

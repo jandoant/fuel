@@ -217,7 +217,6 @@ private fun CaloriesBlock(summary: DaySummary, day: DayState, onClick: () -> Uni
                     if (day.eatenHasEstimates) append("about ")
                     withStyle(SpanStyle(color = FuelColors.Ink, fontWeight = FontWeight.ExtraBold)) { append(fmt(cal.eaten)) }
                     append(" eaten")
-                    if (day.eatenHasEstimates && day.eatenEstimateRange > 0) append(" (±${fmt(day.eatenEstimateRange)})")
                     append(" · ")
                     withStyle(SpanStyle(color = FuelColors.Ink, fontWeight = FontWeight.ExtraBold)) { append("+" + fmt(cal.stillPlanned)) }
                     append(" planned")

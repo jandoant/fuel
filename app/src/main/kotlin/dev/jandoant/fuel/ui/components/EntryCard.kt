@@ -53,8 +53,8 @@ interface EntryActions {
     fun saveToTemplate(entry: PlanEntry)
     fun delete(entry: PlanEntry)
     fun move(entry: PlanEntry)
-    /** Marks the entry as a guess (decision #43); [pct] = ± range, null = default. */
-    fun setEstimate(entry: PlanEntry, estimate: Boolean, pct: Int?) {}
+    /** Sets or clears the "Uncertain" tag (decision #43). */
+    fun setEstimate(entry: PlanEntry, estimate: Boolean) {}
 }
 
 @Composable
@@ -114,7 +114,7 @@ fun EntryCard(
                         Text(entry.title, style = FuelType.BodyStrong, color = if (eaten) FuelColors.Ink else FuelColors.Ink2, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (entry.isRecipe) RecipeBadge()
                         if (entry.edited) EditedChip()
-                        if (entry.estimate) EstimateChip(entry)
+                        if (entry.estimate) UncertainChip()
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(entry.amountText, style = FuelType.TinyStrong, color = FuelColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -176,36 +176,26 @@ private fun EntryPanel(entry: PlanEntry, actions: EntryActions) {
     }
 }
 
-/** "Estimate" toggle with its ± range (decision #43), e.g. for a meal eaten out. */
+/** "Uncertain" tag (decision #43), e.g. for a meal eaten out. No percentage to pick: the app assumes ±30 %. */
 @Composable
 private fun EstimateRow(entry: PlanEntry, actions: EntryActions) {
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip("~ Estimate", entry.estimate, { actions.setEstimate(entry, !entry.estimate, entry.uncertaintyPct) })
-            if (entry.estimate) {
-                val current = entry.uncertaintyPct ?: PlanEntry.DEFAULT_UNCERTAINTY_PCT
-                PlanEntry.UNCERTAINTY_CHOICES.forEach { pct ->
-                    FilterChip("±$pct %", current == pct, { actions.setEstimate(entry, true, pct) })
-                }
-            }
-        }
+        FilterChip("~ Uncertain", entry.estimate, { actions.setEstimate(entry, !entry.estimate) })
         Text(
             if (entry.estimate) "Amount or ingredients are a guess. It counts in full; check-ins trust these days a little less."
-            else "Not sure about the amount or ingredients (e.g. eating out)? Mark it as an estimate.",
+            else "Not sure about the amount or ingredients (e.g. eating out)? Tag it as uncertain.",
             style = FuelType.Tiny, color = FuelColors.Muted,
         )
     }
 }
 
-/** "~ ±30 %" next to the title of an entry marked as an estimate. */
+/** "~ uncertain" next to the title of a tagged entry. */
 @Composable
-fun EstimateChip(entry: PlanEntry) = Text(
-    "~ ±${entry.uncertaintyPct ?: PlanEntry.DEFAULT_UNCERTAINTY_PCT} %", style = FuelType.Micro, color = FuelColors.WarningText,
+fun UncertainChip() = Text(
+    "~ uncertain", style = FuelType.Micro, color = FuelColors.WarningText,
     modifier = Modifier
-        .border(1.dp, FuelColors.WarningBg, FuelShapes.Chip)
         .background(FuelColors.WarningBg, FuelShapes.Chip)
-        .padding(horizontal = 6.dp)
-        .semantics { contentDescription = "estimate, plus or minus ${entry.uncertaintyPct ?: PlanEntry.DEFAULT_UNCERTAINTY_PCT} percent" },
+        .padding(horizontal = 6.dp),
 )
 
 @Composable

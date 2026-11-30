@@ -1,7 +1,7 @@
 package dev.jandoant.fuel.core.domain
 
 /**
- * Entries marked as estimates (decision #43), e.g. a meal eaten out whose amount or ingredients are a guess.
+ * Entries tagged "Uncertain" (decision #43), e.g. a meal eaten out whose amount or ingredients are a guess.
  * Their kcal still count in full; the mark only says how sure the number is.
  */
 object Estimates {
@@ -14,7 +14,4 @@ object Estimates {
 
     /** True when the day's numbers are approximate (some entry of the given set is an estimate). */
     fun anyEstimate(entries: List<PlanEntry>): Boolean = entries.any { it.estimate }
-
-    /** "about" range in kcal for a total: ± [sd] rounded to 10 kcal (0 = exact). */
-    fun roundedRange(sd: Double): Int = (Math.round(sd / 10.0) * 10).toInt()
 }

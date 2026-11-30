@@ -23,7 +23,7 @@ Jan confirmed all of them on 2026-11-26 (decisions #26–28); G14 and G17 were c
 | G15 | Rate status for Maintain | ±0.1 %/week = on track, else "losing"/"gaining" | — |
 | G16 | Rate status for Gain | Direction-aware ("faster" = gaining more than goal). The Energy mockup treated gain like loss | — |
 | G17 | Actual rate | 28-day weigh-in regression slope ÷ trend weight (same as Balance from weight) | Trend change over the last 7 days |
-| G18 | Estimated entries (decision #43) | Default ±30 % (1 sd) per entry; errors of estimates treated as fully correlated (Σ sd / n on the cycle average), added to the observation noise | Independent errors (√Σsd² / n): would almost ignore a habit of underestimating restaurant meals |
+| G18 | "Uncertain" entries (decision #43) | Fixed ±30 % (1 sd) per tagged entry, no user choice; errors of estimates treated as fully correlated (Σ sd / n on the cycle average), added to the observation noise | Independent errors (√Σsd² / n): would almost ignore a habit of underestimating restaurant meals |
 
 ## Build
 Verified locally 2026-11-27: AGP 9.5.3, Kotlin 2.4.21, Compose BOM 2026.11.01, compileSdk 37.1 (Compose 1.13 requires it), Gradle 9.9.2, JDK 21. Manrope is bundled as a variable font (`app/src/main/res/font/manrope.ttf`).

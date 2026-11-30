@@ -111,10 +111,10 @@ class PlanRepository(
         afterChange(entryId)
     }
 
-    /** Marks an entry as a guess (decision #43); [pct] is the ± range, null = default. */
-    suspend fun setEstimate(entryId: Long, estimate: Boolean, pct: Int? = null) {
+    /** Sets or clears the "Uncertain" tag (decision #43). */
+    suspend fun setEstimate(entryId: Long, estimate: Boolean) {
         val e = dao.entry(entryId) ?: return
-        dao.updateEntry(e.copy(estimate = estimate, uncertaintyPct = if (estimate) pct else null, updatedAt = now()))
+        dao.updateEntry(e.copy(estimate = estimate, updatedAt = now()))
         afterChange(entryId)
     }
 
@@ -169,7 +169,7 @@ class PlanRepository(
                 PlanEntryEntity(date = toDate.toEpochDay(), slotId = slot, kind = e.kind.name, name = e.name,
                     templateId = e.templateId, eaten = false, sortOrder = dao.nextSortOrder(toDate.toEpochDay(), slot),
                     templateSnapshotJson = e.templateSnapshot?.let { DbJson.encodeKeys(it) }, updatedAt = now(),
-                    estimate = e.estimate, uncertaintyPct = e.uncertaintyPct),
+                    estimate = e.estimate),
             )
             dao.insertIngredients(e.portions.mapIndexed { i, p -> EntryIngredientEntity(entryId = id, foodId = p.food.id, unitId = p.unit.id, amount = p.amount, sortOrder = i) })
             id
@@ -227,7 +227,6 @@ class PlanRepository(
                     sortOrder = e.sortOrder,
                     templateSnapshot = e.templateSnapshotJson?.let { DbJson.decodeKeys(it) },
                     estimate = e.estimate,
-                    uncertaintyPct = e.uncertaintyPct,
                 )
             }
         }

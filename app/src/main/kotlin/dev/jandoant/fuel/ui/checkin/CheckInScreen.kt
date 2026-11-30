@@ -222,7 +222,7 @@ private fun ColumnScope.CycleCheckIn(c: CheckInResult, m: ModelState) {
                 Line("New estimate · ${((u.gain ?: 0.0) * 100).roundToInt()} % of the gap", kcal10(u.posterior.kcal), FuelColors.AccentText, bold = true)
             }
             Meta("Includes your training. The scale sees everything you burn, so watch calories are not added on top.")
-            if (u.estimateDays > 0) Meta("${u.estimateDays} ${if (u.estimateDays == 1) "day" else "days"} had estimated entries (about ±${kcal10(u.estimateSdKcal)} kcal on the average), so this check-in moves the estimate a little less.")
+            if (u.estimateDays > 0) Meta("${u.estimateDays} ${if (u.estimateDays == 1) "day" else "days"} had uncertain entries (about ±${kcal10(u.estimateSdKcal)} kcal on the average), so this check-in moves the estimate a little less.")
             Meta("1 kg of body weight is about 7,700 kcal. Two weeks of scale data can be off by about ±${kcal10(u.observedSd ?: 0.0)} kcal, so the estimate only moves part of the way. If the next check-in measures the same, it moves further.")
             if (c.steering.size >= 2) {
                 Spacer(Modifier.height(4.dp))
@@ -339,7 +339,7 @@ private fun ColumnScope.Review(c: CheckInResult, m: ModelState) {
                     avg < zone.low -> "Calories below your zone"
                     else -> "Calories above your zone"
                 }
-                val est = if (c.estimateDays > 0) " · ${c.estimateDays} with estimates" else ""
+                val est = if (c.estimateDays > 0) " · ${c.estimateDays} with uncertain entries" else ""
                 CheckRow(p.ok, title, if (avg != null && zone != null) "Average ${kcal10(avg)} kcal · inside ${kcal10(zone.low)}–${kcal10(zone.high)} on ${p.daysInRange} of ${p.loggedDays} logged days$est" else "Log your meals to get feedback")
             }
             points[ReviewTopic.RATE]?.let { p ->
@@ -457,7 +457,7 @@ private fun EstimateDaysNote(estimateDays: Int, loggedDays: Int) {
             }
         }
     }
-    Meta("logged days had estimated entries. They count in full, but the check-in trusts them a little less.")
+    Meta("logged days had uncertain entries. They count in full, but the check-in trusts them a little less.")
 }
 
 @Composable

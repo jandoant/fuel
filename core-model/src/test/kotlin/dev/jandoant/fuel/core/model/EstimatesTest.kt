@@ -14,10 +14,10 @@ import kotlin.test.assertTrue
 class EstimatesTest {
     private val grams = ServingUnit(1, "g", 1.0, 1.0, 1.0, null, isDefault = true)
 
-    private fun entry(id: Long, kcal: Int, eaten: Boolean = true, estimate: Boolean = false, pct: Int? = null): PlanEntry {
+    private fun entry(id: Long, kcal: Int, eaten: Boolean = true, estimate: Boolean = false): PlanEntry {
         // 100 g of a food with [kcal] per 100 g.
         val food = Food(id, "Food $id", null, null, FoodSource.CUSTOM, Nutrients(mapOf(Nutrient.ENERGY to kcal.toDouble())), Nutrients(emptyMap()), false, listOf(grams))
-        return PlanEntry(id, day(0), "lunch", EntryKind.SINGLE, food.name, null, listOf(Portion(id, food, grams, 100.0)), eaten, 0, null, estimate, pct)
+        return PlanEntry(id, day(0), "lunch", EntryKind.SINGLE, food.name, null, listOf(Portion(id, food, grams, 100.0)), eaten, 0, null, estimate)
     }
 
     @Test fun `exact entries add no uncertainty`() {
@@ -25,16 +25,14 @@ class EstimatesTest {
         assertEquals(0.0, entry(1, 800).uncertaintyFraction)
     }
 
-    @Test fun `estimate uses the default 30 percent unless a range is set`() {
+    @Test fun `an uncertain entry is assumed to be off by 30 percent`() {
         assertEquals(300.0, Estimates.eatenSd(listOf(entry(1, 1000, estimate = true))), 1e-9)
-        assertEquals(500.0, Estimates.eatenSd(listOf(entry(1, 1000, estimate = true, pct = 50))), 1e-9)
     }
 
     @Test fun `estimates on one day add up linearly and only eaten ones count`() {
-        val sd = Estimates.eatenSd(listOf(entry(1, 1000, estimate = true), entry(2, 500, estimate = true, pct = 50), entry(3, 900, eaten = false, estimate = true)))
-        assertEquals(550.0, sd, 1e-9)
+        val sd = Estimates.eatenSd(listOf(entry(1, 1000, estimate = true), entry(2, 500, estimate = true), entry(3, 900, eaten = false, estimate = true)))
+        assertEquals(450.0, sd, 1e-9)
         assertTrue(Estimates.anyEstimate(listOf(entry(1, 100), entry(2, 100, eaten = false, estimate = true))))
-        assertEquals(550, Estimates.roundedRange(547.0))
     }
 
     @Test fun `estimates shrink the maintenance step and are counted`() {
