@@ -61,6 +61,10 @@ class EntryActionsHandler(
 
     override fun move(entry: PlanEntry) { moveRequest.value = entry }
 
+    override fun setEstimate(entry: PlanEntry, estimate: Boolean, pct: Int?) {
+        scope.launch { plan.setEstimate(entry.id, estimate, pct) }
+    }
+
     fun confirmMove(entry: PlanEntry, date: LocalDate, slotId: String) {
         moveRequest.value = null
         scope.launch { plan.moveEntry(entry.id, date, slotId) }

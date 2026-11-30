@@ -111,6 +111,13 @@ class PlanRepository(
         afterChange(entryId)
     }
 
+    /** Marks an entry as a guess (decision #43); [pct] is the ± range, null = default. */
+    suspend fun setEstimate(entryId: Long, estimate: Boolean, pct: Int? = null) {
+        val e = dao.entry(entryId) ?: return
+        dao.updateEntry(e.copy(estimate = estimate, uncertaintyPct = if (estimate) pct else null, updatedAt = now()))
+        afterChange(entryId)
+    }
+
     /** Changes one ingredient's unit/amount (amount is clamped to the unit's range). */
     suspend fun updatePortion(ingredientId: Long, entryId: Long, unit: ServingUnit, amount: Double) {
         val row = dao.ingredientsOf(entryId).firstOrNull { it.id == ingredientId } ?: return
@@ -161,7 +168,8 @@ class PlanRepository(
             val id = dao.insertEntry(
                 PlanEntryEntity(date = toDate.toEpochDay(), slotId = slot, kind = e.kind.name, name = e.name,
                     templateId = e.templateId, eaten = false, sortOrder = dao.nextSortOrder(toDate.toEpochDay(), slot),
-                    templateSnapshotJson = e.templateSnapshot?.let { DbJson.encodeKeys(it) }, updatedAt = now()),
+                    templateSnapshotJson = e.templateSnapshot?.let { DbJson.encodeKeys(it) }, updatedAt = now(),
+                    estimate = e.estimate, uncertaintyPct = e.uncertaintyPct),
             )
             dao.insertIngredients(e.portions.mapIndexed { i, p -> EntryIngredientEntity(entryId = id, foodId = p.food.id, unitId = p.unit.id, amount = p.amount, sortOrder = i) })
             id
@@ -218,6 +226,8 @@ class PlanRepository(
                     eaten = e.eaten,
                     sortOrder = e.sortOrder,
                     templateSnapshot = e.templateSnapshotJson?.let { DbJson.decodeKeys(it) },
+                    estimate = e.estimate,
+                    uncertaintyPct = e.uncertaintyPct,
                 )
             }
         }

@@ -72,6 +72,8 @@ object TargetsEngine {
         intakeByDay: Map<LocalDate, Double>,
         settings: ModelSettings,
         today: LocalDate,
+        /** 1 sd (kcal) of each day's intake from entries marked as estimates (decision #43); absent = exact. */
+        intakeSdByDay: Map<LocalDate, Double> = emptyMap(),
     ): ModelRun {
         require(!today.isBefore(settings.phaseStart)) { "today is before the phase start" }
         val d = settings.defaults
@@ -99,7 +101,7 @@ object TargetsEngine {
             val gapDays = lastWeighIn?.let { ChronoUnit.DAYS.between(it, day) }
 
             if (schedule.isCycleCheckIn(day) && day.isAfter(start)) {
-                val u = MaintenanceModel.cycleUpdate(maintenance, intake, daily, day, start, d)
+                val u = MaintenanceModel.cycleUpdate(maintenance, intake, daily, day, start, d, intakeSdByDay)
                 updates += u
                 maintenance = u.posterior
                 val before = zone

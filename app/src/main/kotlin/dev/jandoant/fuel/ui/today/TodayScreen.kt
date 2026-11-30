@@ -124,7 +124,7 @@ fun TodayScreen(nav: Navigator) {
         item {
             Column(Modifier.padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Header(s, nav)
-                CaloriesBlock(s.day.summary) { nav.go(EnergyRoute) }
+                CaloriesBlock(s.day.summary, s.day) { nav.go(EnergyRoute) }
                 MacrosBlock(s.day.summary) { nav.go(TargetsRoute) }
                 MicrosSection(s.day.micros, MicroScope.TODAY)
             }
@@ -179,7 +179,7 @@ private fun Header(s: TodayUiState, nav: Navigator) {
 }
 
 @Composable
-private fun CaloriesBlock(summary: DaySummary, onClick: () -> Unit) {
+private fun CaloriesBlock(summary: DaySummary, day: DayState, onClick: () -> Unit) {
     val cal = summary.calories
     val zone = cal.zone
     val head = cal.headline
@@ -214,8 +214,11 @@ private fun CaloriesBlock(summary: DaySummary, onClick: () -> Unit) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 buildAnnotatedString {
+                    if (day.eatenHasEstimates) append("about ")
                     withStyle(SpanStyle(color = FuelColors.Ink, fontWeight = FontWeight.ExtraBold)) { append(fmt(cal.eaten)) }
-                    append(" eaten · ")
+                    append(" eaten")
+                    if (day.eatenHasEstimates && day.eatenEstimateRange > 0) append(" (±${fmt(day.eatenEstimateRange)})")
+                    append(" · ")
                     withStyle(SpanStyle(color = FuelColors.Ink, fontWeight = FontWeight.ExtraBold)) { append("+" + fmt(cal.stillPlanned)) }
                     append(" planned")
                 },

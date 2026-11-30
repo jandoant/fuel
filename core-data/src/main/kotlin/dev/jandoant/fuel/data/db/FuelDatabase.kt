@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.room.withTransaction
+import androidx.sqlite.db.SupportSQLiteDatabase
 import dev.jandoant.fuel.core.domain.MealSlot
 import dev.jandoant.fuel.core.domain.PortionKey
 import dev.jandoant.fuel.core.model.Nutrient
@@ -22,7 +24,7 @@ import kotlinx.serialization.serializer
         MealSlotEntity::class, PlanEntryEntity::class, EntryIngredientEntity::class, MeasurementEntity::class,
         GarminEnergyEntity::class, PhaseEntity::class, ModelSnapshotEntity::class, ForecastEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class FuelDatabase : RoomDatabase() {
@@ -45,7 +47,15 @@ abstract class FuelDatabase : RoomDatabase() {
         fun build(context: Context, inMemory: Boolean = false): FuelDatabase {
             val b = if (inMemory) Room.inMemoryDatabaseBuilder(context, FuelDatabase::class.java)
             else Room.databaseBuilder(context, FuelDatabase::class.java, "fuel.db")
-            return b.build()
+            return b.addMigrations(MIGRATION_1_2).build()
+        }
+
+        /** v2: estimate flag and ± range on plan entries (decision #43). */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE plan_entry ADD COLUMN estimate INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE plan_entry ADD COLUMN uncertaintyPct INTEGER")
+            }
         }
     }
 }

@@ -98,12 +98,17 @@ data class CheckInResult(
     val review: List<ReviewPoint>,
     val nextCheckIn: LocalDate,
     val composition: CompositionNote?,
+    /** Logged days in the window with entries marked as estimates (decision #43). */
+    val estimateDays: Int = 0,
 ) {
     val onTrack: Boolean get() = diagnosis == Diagnosis.ON_TRACK
 }
 
-/** Planned and eaten numbers of one day; [eaten] is null on days without a food log. */
-data class DayIntake(val planned: MacroNumbers?, val eaten: MacroNumbers?)
+/**
+ * Planned and eaten numbers of one day; [eaten] is null on days without a food log. [estimateSd] is the 1 sd (kcal)
+ * of the eaten entries marked as estimates (0 = all exact).
+ */
+data class DayIntake(val planned: MacroNumbers?, val eaten: MacroNumbers?, val estimateSd: Double = 0.0)
 
 /** PRD §6.7 with decision #40. Pure: everything it needs is passed in. */
 object CheckInModel {
@@ -190,6 +195,7 @@ object CheckInModel {
             nextForecastKg = next,
             steering = history.takeLast(6).map { SteeringPoint(it.checkIn, it.observedKcal, it.posterior.kcal, it.posterior.sd) },
             review = emptyList(), nextCheckIn = u.checkIn.plusDays(d.cycleDays.toLong()), composition = composition,
+            estimateDays = u.estimateDays,
         )
     }
 
@@ -238,6 +244,7 @@ object CheckInModel {
             update = null, target = null, goalDeltaLowKcal = null, goalDeltaHighKcal = null,
             forecast = null, nextForecastKg = null, steering = emptyList(), review = points,
             nextCheckIn = run.schedule.nextCycleCheckIn(sunday), composition = null,
+            estimateDays = cDays.count { it.eaten != null && (days[it.date]?.estimateSd ?: 0.0) > 0 },
         )
     }
 

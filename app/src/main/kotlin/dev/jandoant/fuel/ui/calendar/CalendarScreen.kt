@@ -279,7 +279,9 @@ private fun DayDetails(s: CalendarUiState, vm: CalendarViewModel) {
             Text(s.selected.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)), style = FuelType.CardTitle, color = FuelColors.Ink, modifier = Modifier.weight(1f))
             if (day.entries.isNotEmpty() && s.selected != s.today) TextLink("Copy day", { vm.copy(day.entries, "Day") })
         }
+        val approx = if (showEaten) day.eatenHasEstimates else day.hasEstimates
         Text(buildAnnotatedString {
+            if (approx) append("about ")
             withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = FuelColors.Ink)) { append(fmt(totals.kcal)) }
             append(cal.zone?.let { " / ${fmt(it.target)} kcal · " } ?: " kcal · ")
             append(if (showEaten) "eaten" else "planned")

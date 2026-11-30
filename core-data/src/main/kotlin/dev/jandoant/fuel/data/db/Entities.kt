@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -101,6 +102,10 @@ data class PlanEntryEntity(
     /** JSON list of PortionKey at planning time (recipes only). */
     val templateSnapshotJson: String? = null,
     val updatedAt: Long,
+    /** Amount or ingredients are a guess (eating out). Decision #43. */
+    @ColumnInfo(defaultValue = "0") val estimate: Boolean = false,
+    /** ± % range of the guess; null = default (see PlanEntry.uncertaintyFraction). */
+    val uncertaintyPct: Int? = null,
 )
 
 @Serializable

@@ -63,6 +63,10 @@ data class MaintenanceUpdate(
     val windowDays: Int = 0,
     val weighIns: Int = 0,
     val longestWeightGapDays: Int = 0,
+    /** Logged days in the window that contain entries marked as estimates (decision #43). */
+    val estimateDays: Int = 0,
+    /** 1 sd that the estimates add to the average intake, in kcal/day (0 without estimates). */
+    val estimateSdKcal: Double = 0.0,
 ) {
     val adapted: Boolean get() = outcome == MaintenanceOutcome.UPDATED || outcome == MaintenanceOutcome.UPDATED_CAUTIOUSLY
 
@@ -78,8 +82,9 @@ data class MaintenanceUpdate(
  *   between the two windows' mean dates. Both windows hold one A and one B week, so the activity difference cancels.
  *   If the previous window lacks weigh-ins (first cycle of a phase), the slope of a regression inside this window;
  * - observation = average logged intake (logged days only) − weight change × 7700;
- * - observation noise = weight-change uncertainty + intake scatter / n + a logging-bias floor, inflated during
- *   bootstrap (< 21 days in the phase) and during 2–6 day weight gaps;
+ * - observation noise = weight-change uncertainty + intake scatter / n + a logging-bias floor + the uncertainty of
+ *   entries marked as estimates (decision #43), inflated during bootstrap (< 21 days in the phase) and during
+ *   2–6 day weight gaps. More noise = smaller step: an uncertain cycle moves maintenance less;
  * - process noise lets true maintenance drift by [ModelDefaults.maintenanceDriftSdPerWeek] per week.
  *
  * Intake is a map of **logged days only**. A day that is absent was not logged and is never treated as 0 kcal.
@@ -96,13 +101,20 @@ object MaintenanceModel {
         checkIn: LocalDate,
         phaseStart: LocalDate,
         defaults: ModelDefaults = ModelDefaults(),
+        /** 1 sd (kcal) of each logged day's intake from entries marked as estimates; absent = exact. */
+        intakeSdByDay: Map<LocalDate, Double> = emptyMap(),
     ): MaintenanceUpdate {
         val end = checkIn.minusDays(1)
         val start = maxOf(phaseStart, checkIn.minusDays(defaults.cycleDays.toLong()))
         val windowDays = (ChronoUnit.DAYS.between(start, end).toInt() + 1).coerceAtLeast(0)
         fun inRange(d: LocalDate, a: LocalDate, b: LocalDate) = !d.isBefore(a) && !d.isAfter(b)
         val phaseWeights = daily.filter { !it.date.isBefore(phaseStart) }
-        val intake = intakeByDay.filterKeys { inRange(it, start, end) }.values
+        val intakeDays = intakeByDay.filterKeys { inRange(it, start, end) }
+        val intake = intakeDays.values
+        val estimateSds = intakeDays.keys.mapNotNull { intakeSdByDay[it]?.takeIf { sd -> sd > 0 } }
+        // Guesses tend to be off in the same direction (eating out is usually underestimated), so their errors are
+        // treated as fully correlated: the sd of the average is Σ sd / n, not √Σsd² / n.
+        val estimateSd = if (intake.isEmpty()) 0.0 else estimateSds.sum() / intake.size
         val current = phaseWeights.filter { inRange(it.date, start, end) }
         val gap = if (windowDays > 0) longestWeightGap(phaseWeights.map { it.date }, start, end) else 0
         val q = defaults.maintenanceDriftSdPerWeek * defaults.maintenanceDriftSdPerWeek * defaults.cycleDays / 7.0
@@ -112,6 +124,7 @@ object MaintenanceModel {
             checkIn, start, end, prior, posterior, outcome,
             avgIntakeKcal = intake.takeIf { it.isNotEmpty() }?.average(),
             loggedDays = intake.size, windowDays = windowDays, weighIns = current.size, longestWeightGapDays = gap,
+            estimateDays = estimateSds.size, estimateSdKcal = estimateSd,
         )
 
         if (windowDays < defaults.minCycleDaysForUpdate) return result(MaintenanceOutcome.SKIPPED_TOO_EARLY, prior)
@@ -137,7 +150,8 @@ object MaintenanceModel {
         val balance = change.kgPerDay * defaults.kcalPerKg
         val observed = meanIntake - balance
         val balanceSe = change.se * defaults.kcalPerKg
-        var r = balanceSe * balanceSe + intakeVar / n + defaults.loggingNoiseFloorSd * defaults.loggingNoiseFloorSd
+        var r = balanceSe * balanceSe + intakeVar / n + defaults.loggingNoiseFloorSd * defaults.loggingNoiseFloorSd +
+            estimateSd * estimateSd
         val observedSd = sqrt(r)
         val phaseDays = ChronoUnit.DAYS.between(phaseStart, end).toInt() + 1
         if (phaseDays < defaults.bootstrapDays) r *= defaults.bootstrapDays.toDouble() / phaseDays

@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data.repo
 
+import dev.jandoant.fuel.core.domain.Estimates
 import dev.jandoant.fuel.core.domain.GarminDay
 import dev.jandoant.fuel.core.domain.Measurement
 import dev.jandoant.fuel.core.domain.MeasurementType
@@ -55,6 +56,10 @@ data class DayTotals(
     val plannedNutrients: Nutrients,
     val itemCount: Int,
     val itemsWithFullData: Int,
+    /** Entries of the day marked as estimates (decision #43); > 0 → totals read "about". */
+    val estimateEntries: Int = 0,
+    /** 1 sd (kcal) of the eaten total that comes from estimates. */
+    val eatenEstimateSd: Double = 0.0,
 )
 
 /** Everything the model knows right now; the screens derive their state from this. */
@@ -194,7 +199,8 @@ class ModelRepository(
         val trendAll = TrendWeight.smooth(daily, defaults.trendAlphaPerDay)
         val intake = inp.days.values.filter { it.eaten != null && it.date.isBefore(today) }.associate { it.date to it.eaten!!.kcal.toDouble() }
         val start = minOf(phase.startDate, today)
-        val run = TargetsEngine.run(readings, intake, ModelSettings(start, phase.startingMaintenanceKcal, s.goal, defaults, s.schedule(start)), today)
+        val intakeSd = inp.days.values.filter { it.eatenEstimateSd > 0 && intake.containsKey(it.date) }.associate { it.date to it.eatenEstimateSd }
+        val run = TargetsEngine.run(readings, intake, ModelSettings(start, phase.startingMaintenanceKcal, s.goal, defaults, s.schedule(start)), today, intakeSd)
 
         fun bandSeries(type: MeasurementType) = CompositionTrend.smooth(
             TrendWeight.dailyWeights(inp.measurements.filter { it.type == type }.map { WeightReading(it.time.atZone(tz).toLocalDateTime(), it.value) }),
@@ -204,7 +210,7 @@ class ModelRepository(
         val lean = bandSeries(MeasurementType.LEAN_MASS)
 
         val checkIns = CheckInModel.build(
-            run, inp.days.mapValues { (_, t) -> DayIntake(t.planned, t.eaten) }, s.goal, s.goalWeightKg, start, today, defaults,
+            run, inp.days.mapValues { (_, t) -> DayIntake(t.planned, t.eaten, t.eatenEstimateSd) }, s.goal, s.goalWeightKg, start, today, defaults,
         ) { end ->
             CheckInModel.composition(
                 fat.map { TrendPoint(it.date, it.value, it.trend) }, lean.map { TrendPoint(it.date, it.value, it.trend) },
@@ -253,6 +259,8 @@ class ModelRepository(
                     plannedNutrients = Nutrients.sum(list.map { it.nutrients }),
                     itemCount = list.sumOf { it.portions.size },
                     itemsWithFullData = list.sumOf { e -> e.portions.count { MicroReferences.hasFullData(it.food.per100g) } },
+                    estimateEntries = list.count { it.estimate },
+                    eatenEstimateSd = Estimates.eatenSd(list),
                 )
             }
     }

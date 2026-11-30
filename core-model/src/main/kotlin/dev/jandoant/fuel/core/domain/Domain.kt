@@ -126,7 +126,20 @@ data class PlanEntry(
     val sortOrder: Int,
     /** Template ingredients at planning time, for the "edited" chip. */
     val templateSnapshot: List<PortionKey>?,
+    /** The amount or ingredients are a guess, e.g. eating out (decision #43). Shown with "~". */
+    val estimate: Boolean = false,
+    /** ± % range of the guess; null = [DEFAULT_UNCERTAINTY_PCT]. Ignored unless [estimate]. */
+    val uncertaintyPct: Int? = null,
 ) {
+    /** Relative 1-sigma uncertainty of this entry's energy (0 for exact entries). */
+    val uncertaintyFraction: Double get() = if (estimate) (uncertaintyPct ?: DEFAULT_UNCERTAINTY_PCT) / 100.0 else 0.0
+
+    companion object {
+        const val DEFAULT_UNCERTAINTY_PCT = 30
+        /** Choices offered in the UI. */
+        val UNCERTAINTY_CHOICES = listOf(15, 30, 50)
+    }
+
     val isRecipe: Boolean get() = kind == EntryKind.RECIPE
     val title: String get() = if (isRecipe) name else portions.firstOrNull()?.food?.name ?: name
     val nutrients: Nutrients get() = Nutrients.sum(portions.map { it.nutrients })

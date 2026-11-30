@@ -206,6 +206,7 @@ private fun ColumnScope.CycleCheckIn(c: CheckInResult, m: ModelState) {
         c.nutrients.forEach { NutrientRow(it) }
         NutrientLegend()
         Meta("${c.loggedDays} of ${c.windowDays} days logged. Days without a log are left out, never counted as 0.")
+        if (c.estimateDays > 0) EstimateDaysNote(c.estimateDays, c.loggedDays)
     }
 
     // 4 · Your real maintenance
@@ -221,6 +222,7 @@ private fun ColumnScope.CycleCheckIn(c: CheckInResult, m: ModelState) {
                 Line("New estimate · ${((u.gain ?: 0.0) * 100).roundToInt()} % of the gap", kcal10(u.posterior.kcal), FuelColors.AccentText, bold = true)
             }
             Meta("Includes your training. The scale sees everything you burn, so watch calories are not added on top.")
+            if (u.estimateDays > 0) Meta("${u.estimateDays} ${if (u.estimateDays == 1) "day" else "days"} had estimated entries (about ±${kcal10(u.estimateSdKcal)} kcal on the average), so this check-in moves the estimate a little less.")
             Meta("1 kg of body weight is about 7,700 kcal. Two weeks of scale data can be off by about ±${kcal10(u.observedSd ?: 0.0)} kcal, so the estimate only moves part of the way. If the next check-in measures the same, it moves further.")
             if (c.steering.size >= 2) {
                 Spacer(Modifier.height(4.dp))
@@ -337,7 +339,8 @@ private fun ColumnScope.Review(c: CheckInResult, m: ModelState) {
                     avg < zone.low -> "Calories below your zone"
                     else -> "Calories above your zone"
                 }
-                CheckRow(p.ok, title, if (avg != null && zone != null) "Average ${kcal10(avg)} kcal · inside ${kcal10(zone.low)}–${kcal10(zone.high)} on ${p.daysInRange} of ${p.loggedDays} logged days" else "Log your meals to get feedback")
+                val est = if (c.estimateDays > 0) " · ${c.estimateDays} with estimates" else ""
+                CheckRow(p.ok, title, if (avg != null && zone != null) "Average ${kcal10(avg)} kcal · inside ${kcal10(zone.low)}–${kcal10(zone.high)} on ${p.daysInRange} of ${p.loggedDays} logged days$est" else "Log your meals to get feedback")
             }
             points[ReviewTopic.RATE]?.let { p ->
                 val title = when (c.rate?.status) {
@@ -439,6 +442,23 @@ private fun rateChip(s: RateStatus?): Pair<String, Tone>? = when (s) {
 
 @Composable
 private fun Meta(text: String) = Text(text, style = FuelType.Meta, color = FuelColors.Muted)
+
+/** "~ 3 of 12" pill plus a bar of logged days, estimated ones in the warning colour (decision #43). */
+@Composable
+private fun EstimateDaysNote(estimateDays: Int, loggedDays: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "~ $estimateDays of $loggedDays", style = FuelType.MetaStrong, color = FuelColors.WarningText,
+            modifier = Modifier.background(FuelColors.WarningBg, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            repeat(loggedDays) { i ->
+                Box(Modifier.weight(1f).height(8.dp).background(if (i < estimateDays) FuelColors.Warning else FuelColors.Line2, RoundedCornerShape(2.dp)))
+            }
+        }
+    }
+    Meta("logged days had estimated entries. They count in full, but the check-in trusts them a little less.")
+}
 
 @Composable
 private fun Meta(text: androidx.compose.ui.text.AnnotatedString) = Text(text, style = FuelType.Meta, color = FuelColors.Muted)
