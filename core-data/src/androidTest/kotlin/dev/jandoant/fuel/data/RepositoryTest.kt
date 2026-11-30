@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data
 
+import dev.jandoant.fuel.core.sync.Ids
 import dev.jandoant.fuel.core.time.*
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -45,7 +46,7 @@ class RepositoryTest {
 
     @After fun tearDown() = db.close()
 
-    private suspend fun food(name: String, kcal: Double, protein: Double, cupGrams: Double? = null): Long =
+    private suspend fun food(name: String, kcal: Double, protein: Double, cupGrams: Double? = null): String =
         foods.createCustom(name, null, Nutrients.of(Nutrient.ENERGY to kcal, Nutrient.PROTEIN to protein, Nutrient.FAT to 1.0, Nutrient.CARBS to 5.0),
             listOfNotNull(cupGrams?.let { UnitDraft("cup", it, 0.5, 0.5, 4.0, true, UnitSource.USER) }))
 
@@ -116,8 +117,8 @@ class RepositoryTest {
 
     @Test fun measurementsAreDeduplicatedByTypeTimeAndOrigin() = runBlocking {
         val m = MeasurementEntity(time = 1_000L, type = "WEIGHT", value = 78.4, origin = "com.fitdays")
-        db.bodyDao().insertAll(listOf(m, m.copy(value = 78.5)))
-        db.bodyDao().insertAll(listOf(m.copy(origin = "com.google.android.apps.fitness")))
+        db.bodyDao().insertAll(listOf(m, m.copy(id = Ids.newId(), value = 78.5)))
+        db.bodyDao().insertAll(listOf(m.copy(id = Ids.newId(), origin = "com.google.android.apps.fitness")))
         assertEquals(2, db.bodyDao().all().size)
     }
 }
