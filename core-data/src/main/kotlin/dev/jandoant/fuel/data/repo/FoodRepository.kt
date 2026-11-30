@@ -2,6 +2,7 @@ package dev.jandoant.fuel.data.repo
 
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.FoodSource
+import dev.jandoant.fuel.core.domain.Portion
 import dev.jandoant.fuel.core.model.Amounts
 import dev.jandoant.fuel.core.model.Nutrients
 import dev.jandoant.fuel.core.model.ServingUnit
@@ -31,6 +32,7 @@ fun FoodEntity.toDomain(units: List<ServingUnitEntity>) = Food(
     favourite = favourite,
     units = units.sortedBy { it.sortOrder }.map { it.toDomain() }.ifEmpty { listOf(ServingUnit.grams(isDefault = true)) },
     lastUsed = lastUsedAt?.let { java.time.Instant.ofEpochMilli(it) },
+    createdAt = java.time.Instant.ofEpochMilli(createdAt),
 )
 
 /** A unit draft before it has an id (creating foods, adding units). */
@@ -54,6 +56,14 @@ class FoodRepository(
     val recent: Flow<List<Food>> = combine(dao.observeRecent(), catalog) { list, cat -> list.mapNotNull { cat[it.id] } }
     val favourites: Flow<List<Food>> = combine(dao.observeFavourites(), catalog) { list, cat -> list.mapNotNull { cat[it.id] } }
     val custom: Flow<List<Food>> = combine(dao.observeCustom(), catalog) { list, cat -> list.mapNotNull { cat[it.id] } }
+
+    /**
+     * Every visible food ever added to a day (as a single entry or inside a planned recipe), most recently added
+     * first, each with the unit and amount it was last added with. [Portion.id] is that entry ingredient's id.
+     */
+    val lastAdded: Flow<List<Portion>> = combine(dao.observeLastAdded(), catalog) { rows, cat ->
+        rows.mapNotNull { r -> cat[r.foodId]?.let { f -> Portion(r.ingredientId, f, f.unit(r.unitId), r.amount) } }
+    }
 
     fun observe(id: Long): Flow<Food?> = catalog.map { it[id] }
 
