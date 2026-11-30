@@ -203,6 +203,15 @@ class PlanRepository(
         dao.upsertSlots(listOf(extra.copy(enabled = enabled, name = name.trim().ifBlank { "Extra" }, order = MealSlot.extraOrderAfter(afterSlotId)).toEntity()))
     }
 
+    /**
+     * Entries changed on another device and applied by sync (decisions #46, #54): the phone mirrors them into
+     * Health Connect like its own changes.
+     */
+    suspend fun mirrorRemote(entryIds: Set<String>) = entryIds.forEach { id ->
+        val e = entry(id)
+        if (e != null && e.eaten) sink.upsert(e) else sink.remove(id)
+    }
+
     private suspend fun afterChange(entryId: String) {
         val e = entry(entryId) ?: return
         if (e.eaten) sink.upsert(e) else sink.remove(entryId)

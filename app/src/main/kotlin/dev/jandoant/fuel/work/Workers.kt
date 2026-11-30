@@ -40,6 +40,23 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     companion object { const val TAG = "FuelSync" }
 }
 
+/** Sync with the Worker (milestone S3): every 15 minutes with network, on app open and on request. */
+class CloudSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val c = (applicationContext as FuelApp).container
+        return runCatching {
+            val r = c.syncCloud() ?: return Result.success()
+            Log.i(TAG, "Cloud sync: pushed ${r.pushed}, pulled ${r.pulled}, applied ${r.applied}")
+            Result.success()
+        }.getOrElse { e ->
+            Log.w(TAG, "Cloud sync failed", e)
+            if (runAttemptCount < 5) Result.retry() else Result.failure()
+        }
+    }
+
+    companion object { const val TAG = "FuelCloudSync" }
+}
+
 /** Daily JSON backup into the SAF folder (PRD §9). Skips quietly when no folder is set. */
 class BackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -62,12 +79,19 @@ object Jobs {
     private const val SYNC_NOW = "hc-sync-now"
     private const val BACKUP_DAILY = "backup-daily"
     private const val BACKUP_NOW = "backup-now"
+    private const val CLOUD_PERIODIC = "cloud-sync-periodic"
+    private const val CLOUD_NOW = "cloud-sync-now"
+    private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     fun schedule(context: Context) {
         val wm = WorkManager.getInstance(context)
         wm.enqueueUniquePeriodicWork(
             SYNC_PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<SyncWorker>(Duration.ofHours(4)).build(),
+        )
+        wm.enqueueUniquePeriodicWork(
+            CLOUD_PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<CloudSyncWorker>(Duration.ofMinutes(15)).setConstraints(online).build(),
         )
         // Daily backup, first run around 03:00.
         val now = LocalDateTime.now()
@@ -84,6 +108,12 @@ object Jobs {
 
     fun syncNow(context: Context) {
         WorkManager.getInstance(context).enqueueUniqueWork(SYNC_NOW, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<SyncWorker>().build())
+    }
+
+    fun cloudSyncNow(context: Context) {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            CLOUD_NOW, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<CloudSyncWorker>().setConstraints(online).build(),
+        )
     }
 
     fun backupNow(context: Context) {

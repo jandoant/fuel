@@ -14,6 +14,11 @@ import dev.jandoant.fuel.data.repo.ModelRepository
 import dev.jandoant.fuel.data.repo.PlanRepository
 import dev.jandoant.fuel.data.repo.RecipeRepository
 import dev.jandoant.fuel.data.settings.SettingsRepository
+import dev.jandoant.fuel.data.sync.CloudSyncApi
+import dev.jandoant.fuel.data.sync.CloudSyncSettings
+import dev.jandoant.fuel.data.sync.SyncEngine
+import dev.jandoant.fuel.data.sync.SyncReport
+import dev.jandoant.fuel.data.sync.SyncStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +42,28 @@ class AppContainer(context: Context, inMemoryDb: Boolean = false) {
     val healthConnect = HealthConnectGateway(context, db)
     val backup = BackupRepository(context, db, settings)
     val messages = UiMessages()
+    val cloudSync = CloudSyncSettings(context)
+    private val syncStore = SyncStore { db.openHelper.writableDatabase }
+
+    /**
+     * Syncs with the Worker (milestone S3) when this device has a service token; returns null when sync is not set
+     * up. Entries changed elsewhere are mirrored into Health Connect (only the phone has it, decision #46).
+     */
+    suspend fun syncCloud(): SyncReport? {
+        val config = cloudSync.current()
+        if (!config.isConfigured) return null
+        return runCatching {
+            SyncEngine(syncStore, CloudSyncApi(config), afterApply = { db.invalidationTracker.refreshAsync() }).run()
+        }.onSuccess { r ->
+            cloudSync.recordResult(System.currentTimeMillis(), null)
+            if (r.changedEntryIds.isNotEmpty()) plan.mirrorRemote(r.changedEntryIds)
+        }.onFailure { e ->
+            cloudSync.recordResult(System.currentTimeMillis(), e.message ?: e::class.simpleName)
+        }.getOrThrow()
+    }
+
+    /** Local changes not yet on the server. */
+    fun pendingSyncChanges(): Int = syncStore.dirtyCount()
 
     init {
         plan.sink = HealthConnectMirror(healthConnect, plan, appScope)

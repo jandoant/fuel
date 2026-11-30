@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,6 +94,14 @@ class SettingsViewModel(val c: AppContainer, private val appContext: android.con
     val hcGranted = MutableStateFlow<Set<String>>(emptySet())
     val report = MutableStateFlow<List<OriginReport>?>(null)
     val working = MutableStateFlow<String?>(null)
+
+    val cloud = c.cloudSync.config.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    fun saveCloud(url: String, id: String, secret: String) = viewModelScope.launch {
+        c.cloudSync.setCredentials(url, id, secret)
+        Jobs.cloudSyncNow(appContext)
+        c.messages.show("Sync settings saved")
+    }
+    fun cloudSyncNow() = Jobs.cloudSyncNow(appContext)
 
     fun refreshHc() = viewModelScope.launch { runCatching { hcGranted.value = c.healthConnect.grantedPermissions() } }
     fun update(f: (UserSettings) -> UserSettings) = viewModelScope.launch { c.settings.update(f) }
@@ -276,6 +285,9 @@ fun SettingsScreen(nav: Navigator) {
             }
         }
 
+        // --- Sync (milestone S3) ---
+        CloudSyncCard(vm)
+
         // --- Meal plan ---
         ExtraSlotCard(slots, vm)
 
@@ -391,3 +403,32 @@ private fun ExtraSlotCard(slots: List<MealSlot>, vm: SettingsViewModel) {
     }
 }
 
+
+/** Sync with the Fuel Worker: address and this device's Cloudflare Access service token (decision #50). */
+@Composable
+private fun CloudSyncCard(vm: SettingsViewModel) {
+    val cfg = vm.cloud.collectAsStateWithLifecycle().value ?: return
+    var url by remember(cfg.baseUrl) { mutableStateOf(cfg.baseUrl) }
+    var id by remember(cfg.clientId) { mutableStateOf(cfg.clientId) }
+    var secret by remember(cfg.clientSecret) { mutableStateOf(cfg.clientSecret) }
+    FuelCard {
+        SectionTitle("Sync")
+        Text(
+            when {
+                !cfg.isConfigured -> "Off · add this device's service token to sync with your other devices"
+                cfg.lastError != null -> "Sync failed: ${cfg.lastError}"
+                cfg.lastSyncAt != null -> "Synced " + Instant.ofEpochMilli(cfg.lastSyncAt!!).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.ENGLISH))
+                else -> "Waiting for first sync"
+            },
+            style = FuelType.Meta, color = if (cfg.lastError != null) FuelColors.WarningText else FuelColors.Muted,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        TextInput(url, { url = it }, "Server", Modifier.padding(top = 8.dp).fillMaxWidth(), keyboardType = KeyboardType.Uri)
+        TextInput(id, { id = it }, "Client ID", Modifier.padding(top = 8.dp).fillMaxWidth(), placeholder = "….access")
+        TextInput(secret, { secret = it }, "Client secret", Modifier.padding(top = 8.dp).fillMaxWidth())
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton("Save", { vm.saveCloud(url, id, secret) }, emphasized = !cfg.isConfigured)
+            if (cfg.isConfigured) SecondaryButton("Sync now", vm::cloudSyncNow)
+        }
+    }
+}
