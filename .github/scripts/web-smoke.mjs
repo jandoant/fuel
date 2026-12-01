@@ -64,7 +64,8 @@ const server = http.createServer((req, res) => {
 });
 
 await new Promise((r) => server.listen(8799, r));
-const browser = await chromium.launch();
+// Uses the runner's own Chrome (Playwright's browser download has no packages for every runner image).
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage({ viewport: { width: 420, height: 1100 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
