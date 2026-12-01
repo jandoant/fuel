@@ -1,0 +1,39 @@
+# Builds and unit-tests the Android app on GitHub's runners, so a change can be checked without Jan's PC.
+# On-device tests (connectedDebugAndroidTest) still run on the PC. The APK here is signed with the runner's
+# throwaway debug key, so it cannot update the app installed on Jan's phone; it is kept only as a build check.
+name: android
+
+on:
+  pull_request:
+    paths: ["app/**", "core-data/**", "core-model/**", "gradle/**", "*.gradle.kts", "gradle.properties", ".github/workflows/android.yml"]
+  push:
+    branches: [main]
+    paths: ["app/**", "core-data/**", "core-model/**", "gradle/**", "*.gradle.kts", "gradle.properties", ".github/workflows/android.yml"]
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools"
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Unit tests and debug build
+        run: ./gradlew --stacktrace :core-model:jvmTest :core-model:wasmJsTest :core-data:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
+      - name: Test reports
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/"
+          retention-days: 7
