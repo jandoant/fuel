@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.core.model
 
+import dev.jandoant.fuel.core.time.plusDays
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -135,5 +136,15 @@ class CheckInAndInsightsTest {
         val pts = CompositionTrend.smooth(linearWeights(0..20, 20.0, -0.01, noise = 0.3))
         assertEquals(21, pts.size)
         assertTrue(pts.last().band > 0)
+    }
+
+    // Regression: Aggregation.daysBetween called itself and overflowed the stack (Trends crashed).
+    @Test fun `weekly buckets average logged days without recursing`() {
+        val from = kotlinx.datetime.LocalDate(2026, 11, 2)
+        val values = (0..13).associate { from.plusDays(it) to 2000.0 + it }
+        val weeks = Aggregation.average(values, from, from.plusDays(13), Bucket.WEEK)
+        assertEquals(2, weeks.size)
+        assertEquals(2003.0, weeks.first().value)
+        assertEquals(13L, Aggregation.daysBetween(from, from.plusDays(13)))
     }
 }

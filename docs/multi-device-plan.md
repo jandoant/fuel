@@ -40,7 +40,7 @@ Endpoints: `POST /sync/push` (≤ 500 rows, one SQL statement), `GET /sync/pull?
 | S1 | `:core-model` on Kotlin Multiplatform (JVM + wasmJs), kotlinx-datetime | all core-model tests green on the JVM and in wasm; app builds and runs unchanged |
 | S2 | Room → SQLDelight, UUID ids, sync columns, settings in the database; one-time migrator with a forced backup first | row counts and day totals match on Jan's real data |
 | S3 | Worker, D1, sync key (#56); deploy from GitHub Actions; phone uploads history, then syncs every 15 min | a reinstall restores everything from the server |
-| S4 | Web app v1 for input: Add food, Plan, tick eaten, Recipes, My foods | a meal logged on the desktop shows up in Health Connect |
+| S4 | Web app v1 for input: Add food, Plan, tick eaten, Recipes, My foods. **v2 (decision #59):** React + shadcn/ui on the Kotlin engine (`engine/`), every phone screen except Health Connect, responsive for phone, tablet and desktop | a meal logged on the desktop shows up in Health Connect |
 | S5 | Chrome extension (Manifest V3) on `*.openfoodfacts.org`: EAN from the address → My foods or log it after a confirm | a product added on the OFF site appears on the phone |
 | S6 | Screens move to `:ui-shared`; tablet two-pane layouts; Today, Body, Trends, Check-in on the web | phone, tablet and web show the same numbers |
 
@@ -48,7 +48,7 @@ Endpoints: `POST /sync/push` (≤ 500 rows, one SQL statement), `GET /sync/pull?
 
 ```text
 core-model/  KMP maths          core-data/  KMP data + sync (androidMain: Health Connect, WorkManager)
-ui-shared/   Compose screens    app/        Android app        web/  wasmJs entry
+engine/      KMP engine (wasm)  app/        Android app        web/  React + shadcn/ui app (decision #59)
 extension/   Chrome extension   worker/     Cloudflare Worker (TypeScript, wrangler.toml, D1 migrations)
 ```
 

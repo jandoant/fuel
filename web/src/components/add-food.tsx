@@ -1,0 +1,506 @@
+import * as React from "react";
+import { ArrowLeft, Barcode, Check, Globe, Heart, Loader2, Mic, MicOff, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { engine } from "@/lib/engine";
+import { store, useQuery, useStore } from "@/lib/store";
+import { navigate } from "@/lib/router";
+import { fmt, relativeDay, signed } from "@/lib/format";
+import { offProduct, offSearch } from "@/lib/off";
+import { useVoice } from "@/lib/voice";
+import type { Food, FoodDetail, ListItem, Numbers, OffItem, PortionDraft, Recipe, SettingsView, Slot, Summary, VoiceItem } from "@/lib/types";
+import { MACROS, MacroText, StatusChip } from "./fuel";
+import { AmountStepper } from "./entry";
+import type { AddTarget } from "./shell-context";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./ui/sheet";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Switch } from "./ui/switch";
+import { Badge } from "./ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
+import { Textarea } from "./ui/textarea";
+
+/*
+ * "Add food" (PRD §7.2): search own foods and recipes, Open Food Facts, a barcode typed in, or a German sentence
+ * spoken into the microphone. Nothing is logged until the portion (or the voice review list) is confirmed.
+ */
+
+type Step =
+  | { kind: "list" }
+  | { kind: "food"; foodId: string }
+  | { kind: "recipe"; recipeId: string }
+  | { kind: "voice" };
+
+const TABS = [
+  { id: "recent", label: "Recent" },
+  { id: "favorites", label: "Favorites" },
+  { id: "mine", label: "My foods" },
+  { id: "recipes", label: "Recipes" },
+  { id: "all", label: "All" },
+] as const;
+
+export function AddFoodSheet({ target, voice, onClose }: { target: AddTarget; voice?: boolean; onClose: () => void }) {
+  const [step, setStep] = React.useState<Step>(voice ? { kind: "voice" } : { kind: "list" });
+  const [slotId, setSlotId] = React.useState(target.kind === "plan" ? target.slotId : "");
+  const today = useStore((s) => s.today);
+  const slots = useQuery<Slot[]>("slots").filter((s) => s.enabled);
+  const recipesAllowed = target.kind === "plan";
+  const date = target.kind === "plan" || target.kind === "entry" ? target.date : today;
+  const slotName = slots.find((s) => s.id === slotId)?.name ?? "";
+
+  const title = target.kind === "plan" ? `Add to ${slotName.toLowerCase()}` : target.kind === "entry" ? `Add to ${target.title}` : target.kind === "recipe" ? `Add to ${target.title}` : target.title;
+  const subtitle = target.kind === "plan" ? relativeDay(date, today) : target.kind === "entry" ? "Only this planned copy changes" : target.kind === "recipe" ? "Recipe template" : "Pick a food";
+
+  /** Commits one or more picked portions to the target. Returns true when it worked. */
+  const commit = (parts: { food?: PortionDraft; recipe?: { recipeId: string; portions: PortionDraft[] } }[], eaten: boolean): boolean => {
+    const errors: string[] = [];
+    let added = 0;
+    for (const p of parts) {
+      let err: string | null = null;
+      if (target.kind === "plan") {
+        const c = p.recipe
+          ? store.mutate("addRecipe", { date, slotId, recipeId: p.recipe.recipeId, portions: p.recipe.portions, eaten })
+          : store.mutate("addSingle", { date, slotId, ...p.food, eaten });
+        err = c.error;
+      } else if (target.kind === "entry" && p.food) {
+        err = store.mutate("addIngredient", { entryId: target.entryId, ...p.food }).error;
+      } else if (target.kind === "recipe" && p.food) {
+        const r = engine.query<{ recipe: Recipe } | null>("recipe", { id: target.recipeId });
+        const current = (r?.recipe.ingredients ?? []).map((i) => ({ foodId: i.foodId, unitId: i.unitId, amount: i.amount }));
+        err = store.mutate("setRecipeIngredients", { id: target.recipeId, portions: [...current, p.food] }).error;
+      } else if (target.kind === "pick" && p.food) {
+        target.onPick(p.food);
+      }
+      if (err) errors.push(err); else added++;
+    }
+    if (errors.length) { toast.error(errors[0]); return false; }
+    if (target.kind === "plan") toast(`${added === 1 ? "Added" : `${added} items added`} to ${slotName.toLowerCase()}${eaten ? " · eaten" : ""}`);
+    return true;
+  };
+
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="bottom" className="md:w-[600px] md:h-[min(760px,86dvh)] h-[92dvh]" aria-describedby={undefined}>
+        <div className="flex items-center gap-2 px-4 pb-2 pt-3 pr-14">
+          {step.kind !== "list" && (
+            <button onClick={() => setStep({ kind: "list" })} aria-label="Back to search" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-line-2">
+              <ArrowLeft className="size-5" />
+            </button>
+          )}
+          <div className="min-w-0 flex-1">
+            <SheetTitle className="truncate">{title}</SheetTitle>
+            <SheetDescription className="truncate">{subtitle}</SheetDescription>
+          </div>
+          {target.kind === "plan" && (
+            <Select value={slotId} onValueChange={setSlotId}>
+              <SelectTrigger size="sm" aria-label="Meal" className="w-[130px]"><SelectValue /></SelectTrigger>
+              <SelectContent>{slots.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+            </Select>
+          )}
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col">
+          {step.kind === "list" && (
+            <FoodSearch recipesAllowed={recipesAllowed} onFood={(id) => setStep({ kind: "food", foodId: id })}
+              onRecipe={(id) => setStep({ kind: "recipe", recipeId: id })} onVoice={() => setStep({ kind: "voice" })} onClose={onClose} />
+          )}
+          {step.kind === "food" && (
+            <FoodPortion key={step.foodId} foodId={step.foodId} target={target} date={date}
+              onAdd={(p, eaten) => commit([{ food: p }], eaten) && onClose()} />
+          )}
+          {step.kind === "recipe" && (
+            <RecipePortion key={step.recipeId} recipeId={step.recipeId} date={date} showEaten={target.kind === "plan"}
+              onAdd={(portions, eaten) => commit([{ recipe: { recipeId: step.recipeId, portions } }], eaten) && onClose()} />
+          )}
+          {step.kind === "voice" && (
+            <VoiceEntry target={target} date={date} onAdd={(parts, eaten) => commit(parts.map((food) => ({ food })), eaten) && onClose()} />
+          )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/* ---------- search ---------- */
+
+function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose }: {
+  recipesAllowed: boolean; onFood: (id: string) => void; onRecipe: (id: string) => void; onVoice: () => void; onClose: () => void;
+}) {
+  const [q, setQ] = React.useState("");
+  const [tab, setTab] = React.useState<string>("recent");
+  const items = useQuery<ListItem[]>("foods", { tab, q, recipes: recipesAllowed, limit: 80 });
+  const country = useQuery<SettingsView>("settings").settings.offCountry || "de";
+  const [off, setOff] = React.useState<{ q: string; items: OffItem[]; raw: Record<string, unknown>[] } | null>(null);
+  const [offBusy, setOffBusy] = React.useState(false);
+  const [offError, setOffError] = React.useState<string | null>(null);
+  const isBarcode = /^\d{8,14}$/.test(q.trim());
+  const tabs = TABS.filter((t) => recipesAllowed || t.id !== "recipes");
+
+  React.useEffect(() => { setOff(null); setOffError(null); }, [q]);
+
+  const searchOff = async () => {
+    setOffBusy(true); setOffError(null);
+    try {
+      if (isBarcode) {
+        const r = await offProduct(q.trim(), country);
+        if (!r) setOffError("No product with this barcode on Open Food Facts. You can create it yourself.");
+        else setOff({ q, items: [r.item], raw: [r.raw] });
+      } else {
+        const r = await offSearch(q.trim(), country);
+        setOff({ q, ...r });
+        if (!r.items.length) setOffError("Nothing found on Open Food Facts.");
+      }
+    } catch (e) {
+      setOffError(e instanceof Error ? `${e.message}. Check the connection.` : "Open Food Facts didn't answer.");
+    } finally { setOffBusy(false); }
+  };
+
+  const pickOff = (it: OffItem) => {
+    if (it.cachedId) { onFood(it.cachedId); return; }
+    const raw = off?.raw.find((r) => String(r.code) === it.barcode);
+    if (!raw) return;
+    const c = store.mutate("storeOff", { product: raw });
+    if (c.error || !c.id) toast.error(c.error ?? "Couldn't save this product");
+    else onFood(c.id);
+  };
+
+  return (
+    <>
+      <div className="flex flex-col gap-2.5 px-4 pb-3">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-subtle" />
+            <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search foods, recipes or a barcode"
+              aria-label="Search" className="pl-9" onKeyDown={(e) => { if (e.key === "Enter" && q.trim() && !items.length) void searchOff(); }} />
+          </div>
+          <Button variant="soft" size="icon" onClick={onVoice} aria-label="Say what you ate (German)"><Mic /></Button>
+        </div>
+        {!q && (
+          <div className="flex gap-1.5 overflow-x-auto scrollbar-none">
+            {tabs.map((t) => (
+              <button key={t.id} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}
+                className={cn("h-8 shrink-0 rounded-full px-3 text-[12px] font-bold", tab === t.id ? "bg-ink text-white" : "bg-bg text-ink hover:bg-line-2")}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+        {items.map((it) => <ItemRow key={`${it.kind}-${it.id}`} it={it} onClick={() => (it.kind === "recipe" ? onRecipe(it.id) : onFood(it.id))} />)}
+        {!items.length && !q && (
+          <p className="px-3 py-8 text-center text-[13px] font-semibold text-muted">
+            {tab === "favorites" ? "No favourites yet. Tap the heart on a food to keep it here." : tab === "recent" ? "Nothing added yet. Search for a food, or look it up on Open Food Facts." : "Nothing here yet."}
+          </p>
+        )}
+        {q.trim().length >= 2 && (
+          <div className="mt-2 flex flex-col gap-1 border-t border-line-2 px-2 pt-3">
+            {!off && (
+              <Button variant="outline" onClick={searchOff} disabled={offBusy} className="self-start">
+                {offBusy ? <Loader2 className="animate-spin" /> : isBarcode ? <Barcode /> : <Globe />}
+                {isBarcode ? `Look up barcode ${q.trim()}` : `Search Open Food Facts for “${q.trim()}”`}
+              </Button>
+            )}
+            {offError && <p className="px-1 text-[12px] font-semibold text-warn">{offError}</p>}
+            {off && off.items.length > 0 && <div className="px-1 pt-1 text-[11px] font-extrabold uppercase tracking-wide text-subtle">Open Food Facts</div>}
+            {off?.items.map((it) => <OffRow key={it.barcode} it={it} onClick={() => pickOff(it)} />)}
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-2 border-t border-line-2 px-4 py-3">
+        <Button variant="ghost" size="sm" onClick={() => { onClose(); navigate(`/foods/new${q ? `?name=${encodeURIComponent(q)}` : ""}`); }}><Plus /> Create product</Button>
+        {recipesAllowed && <Button variant="ghost" size="sm" className="text-recipe" onClick={() => { onClose(); navigate("/recipes/new"); }}><Plus /> Create recipe</Button>}
+      </div>
+    </>
+  );
+}
+
+function ItemRow({ it, onClick }: { it: ListItem; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex w-full items-center gap-3 rounded-[14px] px-2.5 py-2.5 text-left hover:bg-bg">
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-[11px] text-[13px] font-extrabold", it.kind === "recipe" ? "bg-recipe-bg text-recipe" : "bg-bg text-muted")}>
+        {it.kind === "recipe" ? "R" : it.name.slice(0, 1).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[14px] font-bold">{it.name}</span>
+          {it.favourite && <Heart className="size-3 shrink-0 fill-danger text-danger" />}
+          {it.kind === "recipe" && <Badge variant="recipe">RECIPE</Badge>}
+        </span>
+        <span className="flex items-baseline gap-2 truncate text-[11px] font-semibold text-muted">
+          {it.brand && <span className="truncate">{it.brand}</span>}
+          <span className="shrink-0">{it.kind === "recipe" ? `${it.ingredientCount} ingredients` : it.amountLabel}</span>
+        </span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end">
+        <span className="text-[13px] font-extrabold tnum">{it.hasEnergy ? `${fmt(it.numbers.kcal)} kcal` : <Badge variant="warning">kcal missing</Badge>}</span>
+        <MacroText n={it.numbers} className="text-[10px]" />
+      </span>
+    </button>
+  );
+}
+
+function OffRow({ it, onClick }: { it: OffItem; onClick: () => void }) {
+  return (
+    <button onClick={onClick} className="flex w-full items-center gap-3 rounded-[14px] px-1.5 py-2.5 text-left hover:bg-bg">
+      <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-bg text-muted"><Globe className="size-4" /></span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-bold">{it.name}</span>
+        <span className="block truncate text-[11px] font-semibold text-muted">{[it.brand, it.servingLabel, it.cachedId ? "already in your foods" : null].filter(Boolean).join(" · ")}</span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end">
+        {it.hasNutrition ? <span className="text-[13px] font-extrabold tnum">{fmt(it.per100.kcal)} kcal</span> : <Badge variant="warning">kcal missing</Badge>}
+        <span className="text-[10px] font-bold text-subtle">per 100 g</span>
+      </span>
+    </button>
+  );
+}
+
+/* ---------- portion ---------- */
+
+function EatenSwitch({ eaten, setEaten }: { eaten: boolean; setEaten: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3 rounded-[14px] bg-bg px-3 py-2.5">
+      <span>
+        <span className="block text-[13px] font-bold">Already eaten</span>
+        <span className="block text-[11px] font-semibold text-muted">Off: planned only</span>
+      </span>
+      <Switch checked={eaten} onCheckedChange={setEaten} />
+    </label>
+  );
+}
+
+function FoodPortion({ foodId, target, date, onAdd }: { foodId: string; target: AddTarget; date: string; onAdd: (p: PortionDraft, eaten: boolean) => void }) {
+  const detail = useQuery<FoodDetail | null>("food", { id: foodId });
+  const today = useStore((s) => s.today);
+  const [unitId, setUnitId] = React.useState(detail?.food.defaultUnitId ?? "");
+  const [amount, setAmount] = React.useState(detail?.food.defaultAmount ?? 1);
+  const [eaten, setEaten] = React.useState(date < today);
+  if (!detail) return <p className="p-6 text-center text-muted">This food no longer exists.</p>;
+  const f = detail.food;
+  const portion: PortionDraft = { foodId, unitId, amount };
+  const numbers = engine.query<Numbers>("portion", { portions: [portion] });
+  return (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">
+        <div className="flex items-start gap-3 pt-1">
+          <div className="min-w-0 flex-1">
+            <div className="text-[18px] font-extrabold leading-tight">{f.name}</div>
+            <div className="text-[12px] font-semibold text-muted">{[f.brand, f.sourceLabel].filter(Boolean).join(" · ")}</div>
+          </div>
+          <button onClick={() => store.mutate("setFavourite", { foodId, favourite: !f.favourite })} aria-label={f.favourite ? "Remove from favourites" : "Add to favourites"}
+            className="grid size-10 place-items-center rounded-full hover:bg-line-2">
+            <Heart className={cn("size-5", f.favourite ? "fill-danger text-danger" : "text-faint")} />
+          </button>
+        </div>
+        {!f.hasEnergy && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-[12px] font-semibold text-warn">Open Food Facts has no calories for this product. Add them under My foods so the day counts correctly.</p>}
+        <AmountStepper foodId={foodId} unitId={unitId} amount={amount} units={f.units} name={f.name} commitDelay={250}
+          onChange={(u, a) => { setUnitId(u); setAmount(a); }} />
+        <div className="grid grid-cols-5 gap-2 rounded-[16px] bg-bg p-3 text-center">
+          <div><div className="text-[17px] font-extrabold tnum">{fmt(numbers.kcal)}</div><div className="text-[10px] font-bold text-muted">kcal</div></div>
+          {MACROS.map((m) => (
+            <div key={m.key}>
+              <div className="text-[17px] font-extrabold tnum" style={{ color: m.color }}>{numbers[m.key === "protein" ? "p" : m.key === "fat" ? "f" : m.key === "carbs" ? "c" : "fib"]}</div>
+              <div className="text-[10px] font-bold text-muted">{m.name}</div>
+            </div>
+          ))}
+        </div>
+        {target.kind === "plan" && <Effect date={date} portions={[portion]} />}
+        {target.kind === "plan" && <EatenSwitch eaten={eaten} setEaten={setEaten} />}
+      </div>
+      <div className="border-t border-line-2 px-4 py-3">
+        <Button size="lg" className="w-full" onClick={() => onAdd(portion, eaten)}><Check /> {target.kind === "pick" ? "Use this" : "Add"} · {fmt(numbers.kcal)} kcal</Button>
+      </div>
+    </>
+  );
+}
+
+function RecipePortion({ recipeId, date, showEaten, onAdd }: { recipeId: string; date: string; showEaten: boolean; onAdd: (p: PortionDraft[], eaten: boolean) => void }) {
+  const r = useQuery<{ recipe: Recipe } | null>("recipe", { id: recipeId });
+  const today = useStore((s) => s.today);
+  const [portions, setPortions] = React.useState<PortionDraft[]>(() => (r?.recipe.ingredients ?? []).map((i) => ({ foodId: i.foodId, unitId: i.unitId, amount: i.amount })));
+  const [eaten, setEaten] = React.useState(date < today);
+  if (!r) return <p className="p-6 text-center text-muted">This recipe no longer exists.</p>;
+  const numbers = engine.query<Numbers>("portion", { portions });
+  return (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
+        <div className="pt-1">
+          <div className="flex items-center gap-2"><span className="text-[18px] font-extrabold">{r.recipe.name}</span><Badge variant="recipe">RECIPE</Badge></div>
+          <p className="text-[12px] font-semibold text-recipe">Planning makes your own copy. Changes here don't touch the template.</p>
+        </div>
+        <div className="flex flex-col rounded-[16px] bg-bg px-3 py-1">
+          {r.recipe.ingredients.map((ing, i) => portions[i] && (
+            <div key={ing.id} className="flex flex-col gap-1.5 border-b border-line-2 py-2.5 last:border-b-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-[13px] font-bold">{ing.name}</span>
+                <button aria-label={`Leave out ${ing.name}`} onClick={() => setPortions(portions.map((p, j) => (j === i ? { ...p, amount: 0 } : p)))}
+                  className={cn("text-[11px] font-bold", portions[i].amount === 0 ? "text-accent-text" : "text-faint hover:text-danger")}>
+                  {portions[i].amount === 0 ? "left out" : "leave out"}
+                </button>
+              </div>
+              {portions[i].amount > 0 && (
+                <AmountStepper foodId={ing.foodId} unitId={portions[i].unitId} amount={portions[i].amount} units={ing.units} name={ing.name} commitDelay={250}
+                  onChange={(u, a) => setPortions(portions.map((p, j) => (j === i ? { ...p, unitId: u, amount: a } : p)))} />
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="flex items-baseline justify-between px-1">
+          <span className="text-[13px] font-extrabold">{fmt(numbers.kcal)} kcal</span>
+          <MacroText n={numbers} />
+        </div>
+        {showEaten && <Effect date={date} portions={portions.filter((p) => p.amount > 0)} />}
+        {showEaten && <EatenSwitch eaten={eaten} setEaten={setEaten} />}
+      </div>
+      <div className="border-t border-line-2 px-4 py-3">
+        <Button size="lg" variant="recipe" className="w-full" disabled={!portions.some((p) => p.amount > 0)} onClick={() => onAdd(portions.filter((p) => p.amount > 0), eaten)}>
+          <Check /> Add recipe · {fmt(numbers.kcal)} kcal
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** "Effect on the day": calories and macros before → after, with the status the day would get. */
+function Effect({ date, portions }: { date: string; portions: PortionDraft[] }) {
+  const today = useStore((s) => s.today);
+  const version = useStore((s) => s.version);
+  const e = React.useMemo(() => engine.query<{ before: Summary; after: Summary; added: Numbers }>("effect", { date, portions }), [date, JSON.stringify(portions), version]);
+  const rows = [
+    { name: "Calories", color: "var(--color-ink)", before: e.before.calories.planned, after: e.after.calories.planned, status: e.after.calories.status, unit: "kcal", goal: e.after.calories.zone ? `${fmt(e.after.calories.zone.low)}–${fmt(e.after.calories.zone.high)}` : null },
+    ...MACROS.map((m) => {
+      const k = m.key as "protein" | "fat" | "carbs" | "fiber";
+      return { name: m.name, color: m.color, before: e.before[k].planned, after: e.after[k].planned, status: e.after[k].status, unit: "g", goal: e.after[k].range?.text ?? null };
+    }),
+  ];
+  return (
+    <div className="rounded-[16px] border border-line p-3">
+      <div className="mb-2 flex items-center gap-1.5 text-[12px] font-extrabold"><Sparkles className="size-3.5 text-accent" /> Effect on {relativeDay(date, today).toLowerCase()}'s plan</div>
+      <div className="flex flex-col gap-1.5">
+        {rows.map((r) => (
+          <div key={r.name} className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-2 text-[12px]">
+            <span className="font-extrabold" style={{ color: r.color }}>{r.name}</span>
+            <span className="truncate font-semibold text-muted tnum">
+              {fmt(r.before)} → <span className="font-extrabold text-ink">{fmt(r.after)}</span> {r.unit}
+              {r.goal && <span className="text-subtle"> · goal {r.goal}</span>}
+              {r.after !== r.before && <span className="text-subtle"> ({signed(r.after - r.before)})</span>}
+            </span>
+            <StatusChip status={r.status} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ---------- voice ---------- */
+
+interface Picked { item: VoiceItem; foodId: string | null; unitId: string; amount: number; note: string | null; off?: OffItem[]; offBusy?: boolean }
+
+function VoiceEntry({ target, date, onAdd }: { target: AddTarget; date: string; onAdd: (p: PortionDraft[], eaten: boolean) => void }) {
+  const today = useStore((s) => s.today);
+  const [text, setText] = React.useState("");
+  const [picked, setPicked] = React.useState<Picked[] | null>(null);
+  const [eaten, setEaten] = React.useState(date <= today && target.kind === "plan");
+  const country = useQuery<SettingsView>("settings").settings.offCountry || "de";
+  const offRaw = React.useRef(new Map<string, Record<string, unknown>>());
+
+  const parse = (t: string) => {
+    const items = engine.query<VoiceItem[]>("voice", { text: t });
+    setPicked(items.map((item) => ({ item, foodId: item.foodId, unitId: item.unitId ?? "", amount: item.resolvedAmount ?? 1, note: item.note })));
+  };
+  const v = useVoice((t) => { setText(t); parse(t); });
+  React.useEffect(() => { if (v.supported) v.start(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const choose = (i: number, foodId: string) => {
+    if (!picked) return;
+    const it = picked[i].item;
+    const r = engine.query<{ unitId: string; amount: number; note: string | null } | null>("voiceResolve", { foodId, query: it.query, amount: it.amount, unit: it.unit });
+    setPicked(picked.map((p, j) => (j === i ? { ...p, foodId, unitId: r?.unitId ?? "", amount: r?.amount ?? 1, note: r?.note ?? null, off: undefined } : p)));
+  };
+  const searchOff = async (i: number) => {
+    if (!picked) return;
+    setPicked((ps) => ps && ps.map((p, j) => (j === i ? { ...p, offBusy: true } : p)));
+    try {
+      const r = await offSearch(picked[i].item.query, country);
+      r.raw.forEach((raw) => offRaw.current.set(String(raw.code), raw));
+      setPicked((ps) => ps && ps.map((p, j) => (j === i ? { ...p, off: r.items.slice(0, 6), offBusy: false } : p)));
+      if (!r.items.length) toast("Nothing found on Open Food Facts");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Open Food Facts didn't answer");
+      setPicked((ps) => ps && ps.map((p, j) => (j === i ? { ...p, offBusy: false } : p)));
+    }
+  };
+  const pickOff = (i: number, it: OffItem) => {
+    let id = it.cachedId;
+    if (!id) {
+      const raw = offRaw.current.get(it.barcode);
+      const c = raw ? store.mutate("storeOff", { product: raw }) : null;
+      if (!c || c.error || !c.id) { toast.error(c?.error ?? "Couldn't save this product"); return; }
+      id = c.id;
+    }
+    choose(i, id);
+  };
+
+  const ready = picked?.filter((p) => p.foodId) ?? [];
+  return (
+    <>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-4">
+        <div className="flex flex-col items-center gap-3 rounded-[18px] bg-bg px-4 py-5 text-center">
+          <button onClick={v.listening ? v.stop : v.start} disabled={!v.supported} aria-label={v.listening ? "Stop listening" : "Start listening"}
+            className={cn("grid size-16 place-items-center rounded-full text-white shadow-lift transition-colors disabled:opacity-40", v.listening ? "animate-pulse bg-danger" : "bg-accent")}>
+            {v.supported ? <Mic className="size-7" /> : <MicOff className="size-7" />}
+          </button>
+          <div className="text-[13px] font-bold">{v.listening ? "Listening… say it in German" : v.supported ? "Tap and say what you ate" : "This browser can't listen. Type the sentence instead."}</div>
+          <div className="text-[12px] font-semibold text-muted">e.g. „200 Gramm Skyr und eine Banane“</div>
+          {v.interim && v.listening && <div className="text-[14px] font-bold">„{v.interim}“</div>}
+          {v.error && <div className="text-[12px] font-semibold text-warn">{v.error}</div>}
+        </div>
+        <div className="flex gap-2">
+          <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type: 2 Eier, 1 EL Olivenöl" rows={2} aria-label="What you ate" className="min-h-0" />
+          <Button variant="outline" onClick={() => parse(text)} disabled={!text.trim()} className="self-stretch">Check</Button>
+        </div>
+        {picked && picked.length === 0 && <p className="text-center text-[13px] font-semibold text-muted">Couldn't find a food in that sentence.</p>}
+        {picked?.map((p, i) => {
+          const food = p.foodId ? engine.query<FoodDetail | null>("food", { id: p.foodId })?.food ?? null : null;
+          const candidates: Food[] = p.item.candidates;
+          return (
+            <div key={i} className="flex flex-col gap-2 rounded-[16px] border border-line p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-semibold text-muted">You said: <span className="font-bold text-ink">„{[p.item.amount, p.item.unit?.toLowerCase(), p.item.query].filter((x) => x != null).join(" ")}“</span></span>
+                <button aria-label="Remove" onClick={() => setPicked(picked.filter((_, j) => j !== i))} className="grid size-7 place-items-center rounded-full text-faint hover:bg-line-2 hover:text-danger"><Trash2 className="size-3.5" /></button>
+              </div>
+              {candidates.length > 0 && (
+                <Select value={p.foodId ?? ""} onValueChange={(id) => choose(i, id)}>
+                  <SelectTrigger aria-label="Food"><SelectValue placeholder="Pick a food" /></SelectTrigger>
+                  <SelectContent>
+                    {candidates.map((c) => <SelectItem key={c.id} value={c.id}>{c.displayName}</SelectItem>)}
+                    {food && !candidates.some((c) => c.id === food.id) && <SelectItem value={food.id}>{food.displayName}</SelectItem>}
+                  </SelectContent>
+                </Select>
+              )}
+              {!candidates.length && food && <div className="text-[14px] font-bold">{food.displayName}</div>}
+              {!candidates.length && !food && <div className="text-[12px] font-semibold text-warn">Not in your foods yet.</div>}
+              {food && <AmountStepper foodId={food.id} unitId={p.unitId} amount={p.amount} units={food.units} name={food.name} commitDelay={250}
+                onChange={(u, a) => setPicked(picked.map((x, j) => (j === i ? { ...x, unitId: u, amount: a, note: null } : x)))} />}
+              {p.note && <div className="text-[11px] font-semibold text-warn">{p.note}</div>}
+              {!p.off && (
+                <Button variant="link" size="sm" className="self-start px-0" onClick={() => searchOff(i)} disabled={p.offBusy}>
+                  {p.offBusy ? <Loader2 className="animate-spin" /> : <Globe />} {food ? "Wrong food? Search Open Food Facts" : "Search Open Food Facts"}
+                </Button>
+              )}
+              {p.off?.map((it) => <OffRow key={it.barcode} it={it} onClick={() => pickOff(i, it)} />)}
+            </div>
+          );
+        })}
+        {picked && picked.length > 0 && target.kind === "plan" && <EatenSwitch eaten={eaten} setEaten={setEaten} />}
+      </div>
+      <div className="border-t border-line-2 px-4 py-3">
+        <Button size="lg" className="w-full" disabled={!ready.length || ready.length !== (picked?.length ?? 0)}
+          onClick={() => onAdd(ready.map((p) => ({ foodId: p.foodId!, unitId: p.unitId, amount: p.amount })), eaten)}>
+          <Check /> {picked && ready.length !== picked.length ? "Pick a food for every item" : `Add ${ready.length || ""} ${ready.length === 1 ? "item" : "items"}`}
+        </Button>
+      </div>
+    </>
+  );
+}
