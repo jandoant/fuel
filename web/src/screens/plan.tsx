@@ -9,6 +9,7 @@ import type { CalendarDay, Day, Recipe, Slot } from "@/lib/types";
 import { Card, MACROS, Page, RangeLine, ScreenHeader, StatusChip } from "@/components/fuel";
 import { MealTimeline, copyTo, mutate } from "@/components/entry";
 import { MicrosSection } from "@/components/micros";
+import { StickySummary, useScrolledPast } from "@/components/sticky-summary";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -75,6 +76,7 @@ export function Plan() {
   const monday = mondayOf(selected);
   const sunday = addDays(monday, 6);
   const entryIds = day.sections.flatMap((s) => s.entries.map((e) => e.id));
+  const [overviewRef, past] = useScrolledPast<HTMLDivElement>();
   const offDays = week.filter((d) => d.date >= today && (d.planned?.kcal ?? 0) > 0 && d.state === "off");
 
   return (
@@ -91,6 +93,7 @@ export function Plan() {
           </div>
         }
       />
+      <StickySummary summary={day.summary} show={past} label="This day's calories and macros" />
       <WeekStrip week={week} selected={selected} today={today} onSelect={select} />
       {offDays.length > 0 && (
         <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-[12px] font-semibold text-warn">
@@ -99,7 +102,7 @@ export function Plan() {
       )}
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-3">
-          <DaySummaryCard day={day} />
+          <div ref={overviewRef}><DaySummaryCard day={day} /></div>
           <div className="grid grid-cols-3 gap-2">
             <Button variant="outline" onClick={() => setDialog("copy")} disabled={!entryIds.length}><Copy /> Copy day</Button>
             <Button variant="outline" onClick={() => setDialog("template")}><BookOpen /> Use recipe</Button>

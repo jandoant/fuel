@@ -152,6 +152,11 @@ const phone = await open(400, 860);
 await phone.getByRole("button", { name: "Add food", exact: true }).click();
 await phone.getByRole("dialog").getByRole("textbox", { name: "Search" }).waitFor();
 await phone.keyboard.press("Escape");
+// Scrolled past the overview, the compact calories/macros bar sticks to the top.
+await phone.waitForTimeout(300);
+await phone.mouse.move(100, 400);
+await phone.mouse.wheel(0, 800);
+await phone.locator('button[aria-label$="back to the full overview"][aria-hidden="false"]').waitFor({ timeout: 3000 });
 await phone.close();
 
 const tables = pushed.map((r) => r.tbl);
