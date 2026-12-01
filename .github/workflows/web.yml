@@ -24,3 +24,11 @@ jobs:
         run: ./gradlew --stacktrace :web:wasmJsBrowserTest :web:wasmJsBrowserDistribution
       - name: Size of the build
         run: du -ah web/build/dist/wasmJs/productionExecutable | sort -h | tail -15
+      - name: Smoke test in a browser (screenshots in the log)
+        run: |
+          cd .github/scripts && npm init -y >/dev/null && npm i --no-save playwright@1.60.0 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          node web-smoke.mjs ../../web/build/dist/wasmJs/productionExecutable
+      - name: Test results
+        if: always()
+        run: find web/build/test-results -name '*.xml' -exec grep -ho '<testsuite [^>]*>' {} + || true
