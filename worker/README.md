@@ -1,16 +1,16 @@
 # Fuel Worker (sync backend)
 
-Milestone S3 of `docs/multi-device-plan.md`, decisions #45–#55. One Cloudflare Worker on the free plan:
+Milestone S3 of `docs/multi-device-plan.md`, decisions #45–#56. One Cloudflare Worker on the free plan:
 
 | Path | What |
 |---|---|
 | `POST /sync/push` | up to 500 rows `{tbl, id, updatedAt, updatedBy, deleted, data}`; newest stamp wins |
 | `GET /sync/pull?since=<seq>` | rows changed after `seq`, 1,000 per page (`next`, `more`) |
-| `GET /whoami` | who Access says is calling (for checking a token) |
-| `GET /health` | liveness |
+| `GET /sync/check` | `{ok: true}` when the key is right |
+| `GET /health` | liveness, and `keyConfigured` once `SYNC_KEY` is set |
 | everything else | static files from `public/` (the web app from S4) |
 
-A cron trigger writes all rows to R2 every night (`backups/fuel-rows-YYYY-MM-DD.json`, newest 30 kept).
+There are no server backups (they would need R2, which needs a credit card); the phone's daily JSON backup is the backup.
 
 ## Develop
 
@@ -18,17 +18,19 @@ A cron trigger writes all rows to R2 every night (`backups/fuel-rows-YYYY-MM-DD.
 cd worker
 npm ci
 npx tsc --noEmit
-npx vitest run      # runs in the Workers runtime with a local D1 and R2
+npx vitest run      # runs in the Workers runtime with a local D1
 npx wrangler dev    # local server
 ```
 
 ## Deploy
 
 `.github/workflows/worker.yml` deploys every push to `main` that touches `worker/`. On the first run it creates the D1
-database `fuel` and the R2 bucket `fuel-backups`, then applies `migrations/`. It needs the repository secrets
-`CLOUDFLARE_API_TOKEN` (Workers Scripts, D1, Workers R2 Storage: Edit) and `CLOUDFLARE_ACCOUNT_ID`.
+database `fuel`, then applies `migrations/`. It needs the repository secrets `CLOUDFLARE_API_TOKEN` (Workers Scripts,
+D1: Edit) and `CLOUDFLARE_ACCOUNT_ID`.
 
-## Access
+## Sync key
 
-Every API call must come through Cloudflare Access (one-time PIN for the browser, a service token per Android device).
-Until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` in `wrangler.toml` are set, the API answers 401 to everyone.
+Every `/sync/*` request must send `Authorization: Bearer <key>`. The key is the Worker secret `SYNC_KEY` (at least 32
+characters), set once in the Cloudflare dashboard: Workers & Pages → fuel → Settings → Variables and Secrets → Add →
+type Secret. Until it is set, the API answers 401 to everyone. Never commit the key. To change it, set a new secret and
+enter the new key on every device.

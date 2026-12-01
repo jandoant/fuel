@@ -1,32 +1,29 @@
 /*
- * Fuel sync backend (milestone S3). One Worker: sync API, nightly R2 backup, and (from S4) the web app as static
- * assets. All maths runs on the clients; this only stores rows.
+ * Fuel sync backend (milestone S3). One Worker: sync API and (from S4) the web app as static assets.
+ * All maths runs on the clients; this only stores rows. No server-side backup (R2 needs a card on file,
+ * decision #56): the phone's daily JSON backup is the backup.
  */
-import { verifyAccess } from "./auth";
-import { backup } from "./backup";
+import { hasValidKey } from "./auth";
 import { BadRequest, PULL_PAGE, pull, push, validate } from "./sync";
 
 export interface Env {
   DB: D1Database;
-  BACKUPS?: R2Bucket;
   ASSETS?: Fetcher;
-  ACCESS_TEAM_DOMAIN: string;
-  ACCESS_AUD: string;
-  BACKUP_KEEP_DAYS: string;
+  /** Secret set with `wrangler secret put SYNC_KEY` or in the dashboard; never in wrangler.toml. */
+  SYNC_KEY?: string;
 }
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 
-export async function handle(req: Request, env: Env, fetcher: typeof fetch = fetch): Promise<Response> {
+export async function handle(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
-  if (url.pathname === "/health") return json({ ok: true });
+  if (url.pathname === "/health") return json({ ok: true, keyConfigured: (env.SYNC_KEY ?? "").length >= 32 });
 
-  if (url.pathname.startsWith("/sync/") || url.pathname === "/whoami") {
-    const who = await verifyAccess(req, env, fetcher);
-    if (!who) return json({ error: "not signed in through Cloudflare Access" }, 401);
+  if (url.pathname.startsWith("/sync/")) {
+    if (!(await hasValidKey(req, env))) return json({ error: "missing or wrong sync key" }, 401);
     try {
-      if (url.pathname === "/whoami" && req.method === "GET") return json(who);
+      if (url.pathname === "/sync/check" && req.method === "GET") return json({ ok: true });
       if (url.pathname === "/sync/push" && req.method === "POST") {
         const rows = validate(await req.json().catch(() => null), Date.now());
         return json({ accepted: rows.length, ...(await push(env.DB, rows)) });
@@ -48,7 +45,4 @@ export async function handle(req: Request, env: Env, fetcher: typeof fetch = fet
 
 export default {
   fetch: (req: Request, env: Env) => handle(req, env),
-  scheduled: async (_c: ScheduledController, env: Env, ctx: ExecutionContext) => {
-    ctx.waitUntil(backup(env.DB, env.BACKUPS, Number(env.BACKUP_KEEP_DAYS) || 30).then(() => undefined));
-  },
 } satisfies ExportedHandler<Env>;
