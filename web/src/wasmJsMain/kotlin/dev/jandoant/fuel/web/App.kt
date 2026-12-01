@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 import dev.jandoant.fuel.core.time.today
 import kotlinx.datetime.LocalDate
 
-enum class Tab(val label: String) { PLAN("Plan"), RECIPES("Recipes"), FOODS("My foods"), IMPORT("Import") }
+enum class Tab(val label: String) { PLAN("Plan"), RECIPES("Recipes"), FOODS("My foods"), IMPORT("Data") }
 
 /** What covers the tab content: adding food to a slot, editing an entry, or editing a food. */
 sealed interface Overlay {
@@ -68,7 +68,7 @@ fun App() {
                                 Tab.PLAN -> PlanScreen(state, date, { date = it }, { d, s -> overlay = Overlay.Add(d, s) }, { overlay = Overlay.EditEntry(it) })
                                 Tab.RECIPES -> RecipesScreen(state)
                                 Tab.FOODS -> FoodsScreen(state) { overlay = Overlay.EditFood(it) }
-                                Tab.IMPORT -> ImportScreen(state)
+                                Tab.IMPORT -> { ImportScreen(state); ResetCard(state) }
                             }
                         }
                     }

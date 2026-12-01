@@ -4,7 +4,7 @@
  * decision #56): the phone's daily JSON backup is the backup.
  */
 import { hasValidKey } from "./auth";
-import { BadRequest, PULL_PAGE, pull, push, validate } from "./sync";
+import { BadRequest, PULL_PAGE, RESET_CONFIRMATION, pull, push, reset, validate } from "./sync";
 
 export interface Env {
   DB: D1Database;
@@ -33,6 +33,11 @@ export async function handle(req: Request, env: Env): Promise<Response> {
         const limit = Number(url.searchParams.get("limit") ?? PULL_PAGE);
         if (!Number.isSafeInteger(since) || since < 0 || !Number.isSafeInteger(limit)) throw new BadRequest("bad since/limit");
         return json(await pull(env.DB, since, limit));
+      }
+      if (url.pathname === "/sync/reset" && req.method === "POST") {
+        const body = (await req.json().catch(() => null)) as { confirm?: unknown } | null;
+        if (body?.confirm !== RESET_CONFIRMATION) throw new BadRequest(`confirm must be "${RESET_CONFIRMATION}"`);
+        return json(await reset(env.DB));
       }
       return json({ error: "not found" }, 404);
     } catch (e) {

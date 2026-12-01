@@ -21,6 +21,7 @@ const pullAll = async (since = 0) => (await (await call(`/sync/pull?since=${sinc
 
 beforeEach(async () => {
   await base.DB.exec("DELETE FROM row");
+  await base.DB.exec("UPDATE counter SET floor = 0");
 });
 
 describe("sync key", () => {
@@ -110,5 +111,31 @@ describe("sync", () => {
   it("clamps stamps from a clock far in the future", async () => {
     await pushRows([row("a", Date.now() + 365 * 86_400_000)]);
     expect((await pullAll()).rows[0].updatedAt).toBeLessThan(Date.now() + 2 * 86_400_000);
+  });
+});
+
+describe("reset", () => {
+  const resetCall = (confirm: unknown, key: string | null = KEY) =>
+    call("/sync/reset", { method: "POST", body: JSON.stringify({ confirm }) }, key);
+
+  it("needs the key and the confirmation text", async () => {
+    await pushRows([row("a", 1)]);
+    expect((await resetCall("delete everything", null)).status).toBe(401);
+    expect((await resetCall("yes")).status).toBe(400);
+    expect((await pullAll()).rows).toHaveLength(1);
+  });
+
+  it("deletes every row and keeps sequence numbers growing", async () => {
+    await pushRows([row("a", 1), row("b", 1), row("c", 1)]);
+    const before = (await pullAll()).next;
+    const r = await resetCall("delete everything");
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ deleted: 3, maxSeq: before });
+    expect((await pullAll()).rows).toHaveLength(0);
+    await pushRows([row("d", 2)]);
+    // A client whose cursor is at the old end still gets the new row.
+    const after = await pullAll(before);
+    expect(after.rows.map((x) => x.id)).toEqual(["d"]);
+    expect(after.rows[0].seq).toBeGreaterThan(before);
   });
 });

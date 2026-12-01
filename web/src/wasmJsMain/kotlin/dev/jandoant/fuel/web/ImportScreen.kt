@@ -58,3 +58,37 @@ fun ImportScreen(state: AppState) {
         message?.let { T(it, size = 13, weight = FontWeight.SemiBold, color = C.AccentText, modifier = Modifier.padding(top = 10.dp)) }
     }
 }
+
+/** Empties the server before the phone's first sync (decision #58). Needs the word typed, no browser dialog. */
+@Composable
+fun ResetCard(state: AppState) {
+    val scope = rememberCoroutineScope()
+    var typed by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    Card {
+        T("Delete all server data", size = 17, weight = FontWeight.Bold)
+        T(
+            "Removes every food, recipe and plan entry from the server and from this browser. Use it right before your phone's " +
+                "first sync, so the phone's data becomes the truth. Your phone keeps everything it has. This can't be undone.",
+            size = 14, color = C.Muted, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+        )
+        Field(typed, { typed = it }, "Type DELETE to confirm")
+        Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(if (busy) "Deleting…" else "Delete all server data", {
+                busy = true
+                scope.launch {
+                    message = try {
+                        state.resetServer()
+                        typed = ""
+                        "Done. The server is empty. Reload Fuel in any other open tab or browser."
+                    } catch (e: Throwable) {
+                        "Nothing was deleted: ${e.message}"
+                    }
+                    busy = false
+                }
+            }, enabled = typed.trim() == "DELETE" && !busy)
+        }
+        message?.let { T(it, size = 13, weight = FontWeight.SemiBold, color = C.Warning, modifier = Modifier.padding(top = 10.dp)) }
+    }
+}
