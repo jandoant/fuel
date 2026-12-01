@@ -16,7 +16,7 @@ export interface Summary { calories: CalorieLine; protein: Line; fat: Line; carb
 
 export interface Unit {
   id: string; name: string; shortName: string; grams: number; step: number; min: number; max: number | null;
-  isDefault: boolean; isGrams: boolean; source: "BUILT_IN" | "OPEN_FOOD_FACTS" | "USER";
+  isDefault: boolean; isGrams: boolean; source: "BUILT_IN" | "OPEN_FOOD_FACTS" | "USER" | "REFERENCE";
 }
 export interface Portion {
   id: string; foodId: string; name: string; brand: string | null; unitId: string; amount: number; amountText: string;
@@ -36,15 +36,19 @@ export interface Day {
 }
 
 export interface Food {
-  id: string; name: string; brand: string | null; displayName: string; barcode: string | null; source: "OPEN_FOOD_FACTS" | "CUSTOM";
+  id: string; name: string; brand: string | null; displayName: string; barcode: string | null; source: "OPEN_FOOD_FACTS" | "CUSTOM" | "BUILT_IN";
   sourceLabel: string; favourite: boolean; hidden: boolean; editedByYou: boolean; createdByYou: boolean; hasEnergy: boolean;
   missing: string[]; per100: Numbers; defaultUnitId: string; defaultAmount: number; defaultLabel: string; defaultNumbers: Numbers; units: Unit[];
   issues: string[]; macroKcal: number | null;
+  /** Built-in basic food with curated (USDA) values. */
+  trusted: boolean;
 }
 export interface NutrientRow { key: string; label: string; unit: string; per100: number | null; perServing: number | null; overridden: boolean; indent: boolean }
 export interface FoodDetail {
   food: Food; nutrients: NutrientRow[]; servingLabel: string; servingGrams: number; usedInEntries: number; usedInRecipes: number;
   sourceValues: Record<string, number>; values: Record<string, number>;
+  /** Where a built-in food's values come from. */
+  sourceNote: string | null;
 }
 export interface Recipe {
   id: string; name: string; tags: string[]; favourite: boolean; usage: number; numbers: Numbers; ingredientCount: number;
@@ -53,6 +57,8 @@ export interface Recipe {
 export interface ListItem {
   kind: "food" | "recipe"; id: string; name: string; brand: string | null; favourite: boolean; amountLabel: string;
   numbers: Numbers; hasEnergy: boolean; unitId: string | null; amount: number | null; ingredientCount: number; custom: boolean;
+  /** Built-in basic food with curated values: "Verified" badge, ranked above Open Food Facts. */
+  trusted: boolean;
 }
 export interface AmountInfo { amount: number; text: string; label: string; gramsHint: string; grams: number; canInc: boolean; canDec: boolean; numbers: Numbers | null }
 export interface AmountResult { valid: boolean; unitId: string; info: AmountInfo }

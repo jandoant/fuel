@@ -185,4 +185,50 @@ class EngineTest {
         val food = e.query("food", args("id" to id)).jsonObject["food"]!!.jsonObject
         assertEquals(0, food["issues"]!!.jsonArray.size)
     }
+
+    @Test
+    fun builtInFoodsAreSearchedRankedAndStoredOnFirstUse() {
+        val e = engine()
+        val skyr = e.skyr()
+        // Built-in foods show up in search before anything is stored, marked trusted, best match first.
+        val hits = e.query("foods", args("q" to "Apfel")).jsonArray.map { it.jsonObject }
+        assertEquals("builtin-apple", hits.first()["id"]!!.jsonPrimitive.content)
+        assertEquals(true, hits.first()["trusted"]!!.jsonPrimitive.content.toBoolean())
+        assertEquals("Skyr", e.query("foods", args("q" to "Skyr")).jsonArray.first().jsonObject["name"]!!.jsonPrimitive.content)
+        // The portion step can show it without a row.
+        val detail = e.query("food", args("id" to "builtin-apple")).jsonObject
+        assertTrue(detail["sourceNote"]!!.jsonPrimitive.content.contains("171688"))
+
+        // First use writes the food and its units with fixed ids, together with the entry.
+        val add = e.mutate("addSingle", args("date" to "2026-12-01", "slotId" to "breakfast", "foodId" to "builtin-apple",
+            "unitId" to "builtin-apple-u1", "amount" to 1.0), clock)
+        assertNull(add.error)
+        assertEquals(listOf("food", "serving_unit", "serving_unit", "serving_unit"), add.drafts.take(4).map { it.tbl })
+        e.write(add)
+        val day = e.day(today)
+        assertEquals(95, day.summary.calories.planned) // 182 g × 52 kcal / 100
+        assertEquals("BUILT_IN", e.db.live(Tables.FOOD).first { it.id == "builtin-apple" }.data["source"]!!.jsonPrimitive.content)
+
+        // Second use writes no food rows again; the stored copy is searched once, not twice.
+        val again = e.mutate("addSingle", args("date" to "2026-12-01", "slotId" to "lunch", "foodId" to "builtin-apple",
+            "unitId" to "builtin-apple-u0", "amount" to 100.0), clock)
+        assertTrue(again.drafts.none { it.tbl == "serving_unit" })
+        e.write(again)
+        assertEquals(1, e.query("foods", args("q" to "Apfel")).jsonArray.count { it.jsonObject["id"]!!.jsonPrimitive.content == "builtin-apple" })
+
+        // Hidden, then picked again from search: shown again.
+        e.write(e.mutate("hideFood", args("foodId" to "builtin-apple"), clock))
+        e.write(e.mutate("addSingle", args("date" to "2026-12-01", "slotId" to "lunch", "foodId" to "builtin-apple",
+            "unitId" to "builtin-apple-u0", "amount" to 50.0), clock))
+        assertTrue(!e.db.isHidden("builtin-apple"))
+        assertTrue(skyr.isNotEmpty())
+    }
+
+    @Test
+    fun voiceFindsBuiltInFoods() {
+        val e = engine()
+        val r = e.query("voice", args("text" to "200 Gramm Banane")).jsonArray.single().jsonObject
+        assertEquals("builtin-banana", r["foodId"]!!.jsonPrimitive.content)
+        assertEquals(200.0, r["resolvedAmount"]!!.jsonPrimitive.content.toDouble())
+    }
 }

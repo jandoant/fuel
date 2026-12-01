@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""
+Generates core-model/.../BuiltInFoodData.kt (decision #62) from USDA FoodData Central "SR Legacy" (public domain, CC0).
+
+    curl -LO https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_sr_legacy_food_csv_2018-04.zip && unzip it
+    python3 tools/food-data/generate.py <unzipped folder>
+
+Inputs next to this script: foods.csv (which USDA food, German and English names, search words, category) and
+portions.txt (typical portions). Conversions to Fuel's EU-label convention:
+  - carbohydrates = USDA "carbohydrate, by difference" minus fibre (USDA counts fibre in carbs, EU labels do not),
+    but never less than the sugars
+  - salt = sodium x 2.5
+  - folate = dietary folate equivalents (falls back to total folate)
+  - a nutrient USDA does not list stays unknown (never 0)
+"""
+import csv, math, os, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "../../core-model/src/commonMain/kotlin/dev/jandoant/fuel/core/food/BuiltInFoodData.kt")
+
+# Fuel's Nutrient enum order -> USDA nutrient ids
+ORDER = ["ENERGY", "PROTEIN", "FAT", "SAT_FAT", "CARBS", "SUGAR", "FIBER", "SALT", "POTASSIUM", "CALCIUM",
+         "MAGNESIUM", "IRON", "ZINC", "VITAMIN_C", "VITAMIN_D", "VITAMIN_B12", "FOLATE"]
+IDS = {"ENERGY": "1008", "PROTEIN": "1003", "FAT": "1004", "SAT_FAT": "1258", "CARBS_DIFF": "1005", "SUGAR": "2000",
+       "FIBER": "1079", "SODIUM": "1093", "POTASSIUM": "1092", "CALCIUM": "1087", "MAGNESIUM": "1090", "IRON": "1089",
+       "ZINC": "1095", "VITAMIN_C": "1162", "VITAMIN_D": "1114", "VITAMIN_B12": "1178", "FOLATE_DFE": "1190",
+       "FOLATE": "1177"}
+
+
+def main(src):
+    ndb2fdc = {r["NDB_number"]: r["fdc_id"] for r in csv.DictReader(open(os.path.join(src, "sr_legacy_food.csv")))}
+    desc = {r["fdc_id"]: r["description"] for r in csv.DictReader(open(os.path.join(src, "food.csv")))}
+    foods = list(csv.DictReader(open(os.path.join(HERE, "foods.csv")), delimiter="|"))
+    wanted = {ndb2fdc[f["ndb"]] for f in foods}
+    want_ids = set(IDS.values())
+    values = {}
+    with open(os.path.join(src, "food_nutrient.csv"), newline="") as fh:
+        for r in csv.DictReader(fh):
+            if r["fdc_id"] in wanted and r["nutrient_id"] in want_ids and r["amount"] != "":
+                values.setdefault(r["fdc_id"], {})[r["nutrient_id"]] = float(r["amount"])
+    portions = {}
+    for line in open(os.path.join(HERE, "portions.txt")):
+        if not line.strip() or line.startswith("#"):
+            continue
+        key, spec = line.rstrip("\n").split("|")
+        units = []
+        for part in filter(None, spec.split(";")):
+            name, g = part.split("=")
+            units.append((name, float(g.rstrip("*")), g.endswith("*")))
+        portions[key] = units
+
+    rows = []
+    for f in foods:
+        fdc = ndb2fdc[f["ndb"]]
+        v = values.get(fdc, {})
+        def get(k):
+            return v.get(IDS[k])
+        n = {"ENERGY": get("ENERGY"), "PROTEIN": get("PROTEIN"), "FAT": get("FAT"), "SAT_FAT": get("SAT_FAT"),
+             "SUGAR": get("SUGAR"), "FIBER": get("FIBER")}
+        cd = get("CARBS_DIFF")
+        n["CARBS"] = None if cd is None else round(max(0.0, cd - (n["FIBER"] or 0.0)), 3)
+        na = get("SODIUM")
+        n["SALT"] = None if na is None else na * 2.5 / 1000.0
+        for k in ["POTASSIUM", "CALCIUM", "MAGNESIUM", "IRON", "ZINC", "VITAMIN_C", "VITAMIN_D", "VITAMIN_B12"]:
+            n[k] = get(k)
+        n["FOLATE"] = get("FOLATE_DFE") if get("FOLATE_DFE") is not None else get("FOLATE")
+        # Animal foods and oils contain no fibre; USDA often leaves the row out. No carbohydrate means no sugar.
+        if n["FIBER"] is None and f["category"] in ("MEAT", "FISH", "EGG", "DAIRY", "FAT"):
+            n["FIBER"] = 0.0
+        if n["SUGAR"] is None and n["CARBS"] == 0.0:
+            n["SUGAR"] = 0.0
+        # Sugars are measured, carbohydrate is only "by difference"; after taking out the fibre a few foods end up with
+        # less carbohydrate than sugar (kale, blackberries, milk). Sugars are part of the carbohydrate, so it is raised
+        # to the sugar value; the energy stays as USDA measured it.
+        if n["SUGAR"] is not None and n["SUGAR"] > n["CARBS"]:
+            n["CARBS"] = n["SUGAR"]
+        for k in ["ENERGY", "PROTEIN", "FAT", "CARBS"]:
+            if n[k] is None:
+                sys.exit(f"{f['key']}: USDA has no {k}")
+        rows.append((f, fdc, desc[fdc], n, portions[f["key"]]))
+    write(rows)
+    print(f"{len(rows)} foods -> {os.path.normpath(OUT)}")
+
+
+def num(x):
+    if x is None:
+        return "N"
+    r = round(x, 3) if abs(x) < 10 else round(x, 2) if abs(x) < 100 else round(x, 1)
+    return repr(float(r))
+
+
+def kstr(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$") + '"'
+
+
+def write(rows):
+    out = []
+    out.append("package dev.jandoant.fuel.core.food\n")
+    out.append("// GENERATED by tools/food-data/generate.py from USDA FoodData Central SR Legacy (April 2018, public")
+    out.append("// domain). Do not edit by hand: change foods.csv / portions.txt and run the script again.\n")
+    out.append("import dev.jandoant.fuel.core.food.BuiltInCategory.*\n")
+    out.append("private const val N = Double.NaN\n")
+    out.append("/** Values per 100 g in [dev.jandoant.fuel.core.model.Nutrient] order; NaN = not in the source. */")
+    out.append("internal val BUILT_IN_FOOD_DATA: List<BuiltInFood> = listOf(")
+    for f, fdc, d, n, units in rows:
+        aliases = ", ".join(kstr(a) for a in filter(None, f["aliases"].split(",")))
+        vals = ", ".join(num(n[k]) for k in ORDER)
+        us = ", ".join(f"BuiltInUnit({kstr(name)}, {num(g)}, {'true' if dflt else 'false'})" for name, g, dflt in units)
+        out.append(f"    BuiltInFood(")
+        out.append(f"        {kstr(f['key'])}, {kstr(f['de'])}, {kstr(f['en'])}, listOf({aliases}), {f['category']},")
+        out.append(f"        {fdc}, {kstr(d)},")
+        out.append(f"        doubleArrayOf({vals}),")
+        out.append(f"        listOf({us}),")
+        out.append(f"    ),")
+    out.append(")\n")
+    with open(OUT, "w") as fh:
+        fh.write("\n".join(out))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

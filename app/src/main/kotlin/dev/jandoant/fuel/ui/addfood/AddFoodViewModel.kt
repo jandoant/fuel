@@ -208,6 +208,14 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
 
     fun close() { sheet.value = null }
 
+    /** Food details need a stored food: a built-in food is stored first (decision #62). */
+    fun openDetail(food: Food, go: (String) -> Unit) {
+        viewModelScope.launch {
+            c.foods.ensureStored(listOf(food))
+            go(food.id)
+        }
+    }
+
     fun changePortion(index: Int, unit: ServingUnit, amount: Double) {
         val s = sheet.value ?: return
         sheet.value = s.copy(portions = s.portions.mapIndexed { i, p -> if (i == index) p.copy(unit = unit, amount = Amounts.clamp(amount, unit)) else p })
@@ -217,6 +225,7 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
         val s = sheet.value ?: return
         viewModelScope.launch {
             busy.value = true
+            c.foods.ensureStored(s.portions.map { it.food })
             val drafts = s.portions.map { PortionDraft(it.food.id, it.unit.id, it.amount) }
             when (route.target) {
                 AddTarget.PLAN -> {
@@ -278,6 +287,7 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
         if (portions.isEmpty()) return
         viewModelScope.launch {
             busy.value = true
+            c.foods.ensureStored(portions.map { it.food })
             val drafts = portions.map { PortionDraft(it.food.id, it.unit.id, it.amount) }
             when (route.target) {
                 AddTarget.PLAN -> drafts.forEach { c.plan.addSingle(LocalDate.ofEpochDay(route.date), route.slotId, it) }

@@ -110,6 +110,7 @@ fun FoodDetailScreen(nav: Navigator, foodId: String) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SourceChip("Source: ${f.source.label}")
             if (f.source == FoodSource.OPEN_FOOD_FACTS) SourceChip("Cached")
+            if (f.isTrusted) SourceChip("Verified · per 100 g edible part, as named")
             if (f.overrides.values.isNotEmpty()) SourceChip("Edited locally")
             if (f.favourite) SourceChip("Favorite")
         }
@@ -259,6 +260,7 @@ private fun UnitRow(u: ServingUnit, vm: FoodDetailViewModel) {
                 UnitSource.BUILT_IN -> "Built in · grams are always available"
                 UnitSource.OPEN_FOOD_FACTS -> "From Open Food Facts serving size"
                 UnitSource.USER -> "Added by you"
+                UnitSource.REFERENCE -> "Typical portion (USDA weight or common pack size)"
             },
             style = FuelType.Micro.copy(fontWeight = FontWeight.Medium), color = FuelColors.Subtle,
         )

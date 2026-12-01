@@ -1,0 +1,192 @@
+ndb|key|de|en|aliases|category
+9003|apple|Apfel, mit Schale, roh|Apple, with skin, raw|Äpfel|FRUIT
+9040|banana|Banane, geschält, roh|Banana, peeled, raw|Bananen|FRUIT
+9252|pear|Birne, mit Schale, roh|Pear, with skin, raw|Birnen|FRUIT
+9200|orange|Orange, geschält, roh|Orange, peeled, raw|Apfelsine,Orangen|FRUIT
+9218|mandarin|Mandarine, geschält, roh|Mandarin, peeled, raw|Clementine,Mandarinen|FRUIT
+9111|grapefruit|Grapefruit, geschält, roh|Grapefruit, peeled, raw|Pampelmuse|FRUIT
+9150|lemon|Zitrone, ohne Schale, roh|Lemon, without peel, raw|Zitronen|FRUIT
+9159|lime|Limette, ohne Schale, roh|Lime, without peel, raw|Limetten|FRUIT
+9316|strawberry|Erdbeeren, roh|Strawberries, raw|Erdbeere|FRUIT
+9050|blueberry|Heidelbeeren, roh|Blueberries, raw|Blaubeeren,Heidelbeere,Blaubeere|FRUIT
+9302|raspberry|Himbeeren, roh|Raspberries, raw|Himbeere|FRUIT
+9042|blackberry|Brombeeren, roh|Blackberries, raw|Brombeere|FRUIT
+9084|redcurrant|Johannisbeeren, rot, roh|Red currants, raw|Johannisbeere|FRUIT
+9132|grapes|Weintrauben, roh|Grapes, raw|Trauben|FRUIT
+9148|kiwi|Kiwi, geschält, roh|Kiwi, peeled, raw|Kiwis|FRUIT
+9176|mango|Mango, geschält, ohne Kern, roh|Mango, peeled, pitted, raw|Mangos|FRUIT
+9266|pineapple|Ananas, geschält, roh|Pineapple, peeled, raw||FRUIT
+9326|watermelon|Wassermelone, ohne Schale, roh|Watermelon, without rind, raw|Melone|FRUIT
+9184|honeydew|Honigmelone, ohne Schale, roh|Honeydew melon, without rind, raw|Melone|FRUIT
+9181|cantaloupe|Cantaloupe-Melone, ohne Schale, roh|Cantaloupe, without rind, raw|Zuckermelone,Melone|FRUIT
+9236|peach|Pfirsich, mit Haut, ohne Kern, roh|Peach, with skin, pitted, raw|Pfirsiche|FRUIT
+9191|nectarine|Nektarine, mit Haut, ohne Kern, roh|Nectarine, with skin, pitted, raw|Nektarinen|FRUIT
+9021|apricot|Aprikose, ohne Kern, roh|Apricot, pitted, raw|Aprikosen,Marille|FRUIT
+9279|plum|Pflaume, ohne Kern, roh|Plum, pitted, raw|Pflaumen,Zwetschge,Zwetschgen|FRUIT
+9070|cherry|Kirschen, süß, ohne Kern, roh|Sweet cherries, pitted, raw|Kirsche,Süßkirschen|FRUIT
+9286|pomegranate|Granatapfel, Kerne, roh|Pomegranate seeds, raw||FRUIT
+9089|fig|Feige, frisch, roh|Fig, fresh, raw|Feigen|FRUIT
+9226|papaya|Papaya, geschält, ohne Kerne, roh|Papaya, peeled, seeded, raw||FRUIT
+9037|avocado|Avocado, ohne Schale und Kern, roh|Avocado, without skin and stone, raw|Avocados|FRUIT
+9087|dates|Datteln, getrocknet, ohne Kern|Dates, dried, pitted|Dattel|FRUIT
+9298|raisins|Rosinen, getrocknet|Raisins, dried|Sultaninen|FRUIT
+11090|broccoli|Brokkoli, roh|Broccoli, raw|Broccoli|VEGETABLE
+11124|carrot|Karotte, roh|Carrot, raw|Möhre,Möhren,Karotten,Mohrrübe|VEGETABLE
+11529|tomato|Tomate, roh|Tomato, raw|Tomaten|VEGETABLE
+11205|cucumber|Gurke, mit Schale, roh|Cucumber, with peel, raw|Salatgurke,Gurken|VEGETABLE
+11821|pepper_red|Paprika, rot, roh|Red bell pepper, raw|Paprika,Paprikaschote|VEGETABLE
+11333|pepper_green|Paprika, grün, roh|Green bell pepper, raw|Paprika|VEGETABLE
+11951|pepper_yellow|Paprika, gelb, roh|Yellow bell pepper, raw|Paprika|VEGETABLE
+11457|spinach|Spinat, frisch, roh|Spinach, fresh, raw|Blattspinat|VEGETABLE
+11251|romaine|Römersalat, roh|Romaine lettuce, raw|Salat,Romanasalat|VEGETABLE
+11252|iceberg|Eisbergsalat, roh|Iceberg lettuce, raw|Salat|VEGETABLE
+11190|lambslettuce|Feldsalat, roh|Lamb's lettuce, raw|Salat,Rapunzel|VEGETABLE
+11959|rocket|Rucola, roh|Rocket, raw|Rauke,Salat|VEGETABLE
+11282|onion|Zwiebel, geschält, roh|Onion, peeled, raw|Zwiebeln|VEGETABLE
+11215|garlic|Knoblauch, geschält, roh|Garlic, peeled, raw|Knoblauchzehe|VEGETABLE
+11246|leek|Lauch, roh|Leek, raw|Porree|VEGETABLE
+11352|potato|Kartoffel, mit Schale, roh|Potato, with skin, raw|Kartoffeln,Erdapfel|VEGETABLE
+11365|potato_boiled|Kartoffeln, in der Schale gekocht, gepellt|Potatoes, boiled in skin, peeled|Salzkartoffeln,Pellkartoffeln,Kartoffel|VEGETABLE
+11507|sweetpotato|Süßkartoffel, roh|Sweet potato, raw|Süßkartoffeln|VEGETABLE
+11477|zucchini|Zucchini, mit Schale, roh|Courgette, with skin, raw||VEGETABLE
+11209|aubergine|Aubergine, roh|Aubergine, raw|Melanzani|VEGETABLE
+11135|cauliflower|Blumenkohl, roh|Cauliflower, raw|Karfiol|VEGETABLE
+11109|cabbage|Weißkohl, roh|White cabbage, raw|Kohl,Weißkraut|VEGETABLE
+11112|redcabbage|Rotkohl, roh|Red cabbage, raw|Blaukraut,Rotkraut,Kohl|VEGETABLE
+11114|savoy|Wirsing, roh|Savoy cabbage, raw|Kohl|VEGETABLE
+11098|brusselssprouts|Rosenkohl, roh|Brussels sprouts, raw|Kohl|VEGETABLE
+11233|kale|Grünkohl, roh|Kale, raw|Kohl|VEGETABLE
+11241|kohlrabi|Kohlrabi, geschält, roh|Kohlrabi, peeled, raw||VEGETABLE
+11260|mushroom|Champignons, weiß, roh|White mushrooms, raw|Pilze,Champignon|VEGETABLE
+11238|shiitake|Shiitake, roh|Shiitake mushrooms, raw|Pilze|VEGETABLE
+11304|peas|Erbsen, grün, frisch, roh|Green peas, fresh, raw|Erbse|VEGETABLE
+11312|peas_frozen|Erbsen, grün, tiefgekühlt, ungegart|Green peas, frozen, uncooked|Erbsen,TK-Erbsen|VEGETABLE
+11167|corn|Zuckermais, roh|Sweet corn, raw|Zuckermais,Maiskolben|VEGETABLE
+11052|greenbeans|Grüne Bohnen, roh|Green beans, raw|Bohnen,Brechbohnen,Prinzessbohnen|VEGETABLE
+11011|asparagus|Spargel, grün, roh|Green asparagus, raw|Spargel|VEGETABLE
+11143|celery|Staudensellerie, roh|Celery, raw|Sellerie,Stangensellerie|VEGETABLE
+11141|celeriac|Knollensellerie, geschält, roh|Celeriac, peeled, raw|Sellerie|VEGETABLE
+11957|fennel|Fenchel, Knolle, roh|Fennel bulb, raw||VEGETABLE
+11080|beetroot|Rote Bete, geschält, roh|Beetroot, peeled, raw|Rote Beete,Rote Rübe|VEGETABLE
+11429|radish|Radieschen, roh|Radish, raw|Rettich|VEGETABLE
+11298|parsnip|Pastinake, geschält, roh|Parsnip, peeled, raw|Pastinaken|VEGETABLE
+11422|pumpkin|Kürbis, ohne Schale, roh|Pumpkin, without skin, raw|Hokkaido|VEGETABLE
+11485|butternut|Butternut-Kürbis, ohne Schale, roh|Butternut squash, without skin, raw|Kürbis|VEGETABLE
+11151|chicory|Chicorée, roh|Chicory, raw|Chicoree|VEGETABLE
+11439|sauerkraut|Sauerkraut, Konserve, mit Flüssigkeit|Sauerkraut, canned, with liquid||VEGETABLE
+11450|edamame|Edamame, ausgelöst, roh|Edamame, shelled, raw|Sojabohnen|VEGETABLE
+11819|chili|Chili, rot, roh|Red chili, raw|Peperoni,Chilischote|VEGETABLE
+11216|ginger|Ingwer, geschält, roh|Ginger, peeled, raw||VEGETABLE
+11297|parsley|Petersilie, frisch|Parsley, fresh||VEGETABLE
+2044|basil|Basilikum, frisch|Basil, fresh||VEGETABLE
+9193|olives|Oliven, schwarz, ohne Stein, Konserve|Black olives, pitted, canned|Oliven|VEGETABLE
+5062|chickenbreast|Hähnchenbrust, ohne Haut, roh|Chicken breast, skinless, raw|Hühnerbrust,Hähnchenbrustfilet,Hühnchen,Hähnchen|MEAT
+5064|chickenbreast_cooked|Hähnchenbrust, ohne Haut, gebraten|Chicken breast, skinless, roasted|Hähnchenbrust,Hähnchen|MEAT
+5096|chickenthigh|Hähnchenschenkel, ohne Haut und Knochen, roh|Chicken thigh, skinless, boneless, raw|Hähnchenkeule,Hähnchen|MEAT
+5332|chickenmince|Hähnchenhackfleisch, roh|Ground chicken, raw|Hackfleisch,Hack|MEAT
+5710|turkeybreast|Putenbrust, ohne Haut, roh|Turkey breast, skinless, raw|Putenbrustfilet,Truthahn,Pute|MEAT
+5665|turkeymince|Putenhackfleisch (93 % mager), roh|Ground turkey (93% lean), raw|Hackfleisch,Hack,Pute|MEAT
+23557|beefmince5|Rinderhackfleisch, 5 % Fett, roh|Ground beef, 5% fat, raw|Hackfleisch,Rinderhack,Hack,Tatar|MEAT
+23562|beefmince10|Rinderhackfleisch, 10 % Fett, roh|Ground beef, 10% fat, raw|Hackfleisch,Rinderhack,Hack|MEAT
+23572|beefmince20|Rinderhackfleisch, 20 % Fett, roh|Ground beef, 20% fat, raw|Hackfleisch,Rinderhack,Hack|MEAT
+23373|beeffillet|Rinderfilet, mager, roh|Beef tenderloin, lean, raw|Rind,Steak,Filet|MEAT
+23625|sirloin|Rumpsteak, mager, roh|Beef sirloin steak, lean, raw|Rind,Steak,Hüftsteak|MEAT
+13068|flanksteak|Flanksteak, mager, roh|Beef flank steak, lean, raw|Rind,Steak|MEAT
+10060|porktenderloin|Schweinefilet, mager, roh|Pork tenderloin, lean, raw|Schwein,Filet|MEAT
+10040|porkchop|Schweinekotelett, mager, ohne Knochen, roh|Pork loin chop, lean, boneless weight, raw|Schwein,Kotelett,Schnitzel,Schweineschnitzel|MEAT
+10219|porkmince|Schweinehackfleisch, roh|Ground pork, raw|Hackfleisch,Hack,Mett|MEAT
+17099|veal|Kalbfleisch, Keule, mager, roh|Veal leg, lean, raw|Kalb,Kalbsschnitzel,Schnitzel|MEAT
+10123|bacon|Frühstücksspeck (Bacon), roh|Bacon, raw|Bacon,Speck|MEAT
+7028|ham|Kochschinken, mager, Aufschnitt|Cooked ham, lean, sliced|Schinken,Hinterschinken|MEAT
+15236|salmon|Lachs (Zucht), roh|Salmon, farmed, raw|Lachsfilet|FISH
+15077|smokedsalmon|Räucherlachs|Smoked salmon|Lachs|FISH
+15015|cod|Kabeljau, roh|Cod, raw|Dorsch,Fisch|FISH
+15266|pollock|Alaska-Seelachs, roh|Alaska pollock, raw|Seelachs,Fisch|FISH
+15127|tuna|Thunfisch, frisch, roh|Tuna, fresh, raw|Thunfisch|FISH
+15121|tuna_can|Thunfisch in Wasser, Dose, abgetropft|Tuna in water, canned, drained|Thunfisch,Thunfisch Dose|FISH
+15240|trout|Forelle (Zucht), roh|Rainbow trout, farmed, raw|Fisch|FISH
+15046|mackerel|Makrele, roh|Mackerel, raw|Fisch|FISH
+15039|herring|Hering, roh|Herring, raw|Matjes,Fisch|FISH
+15261|tilapia|Tilapia, roh|Tilapia, raw|Fisch|FISH
+15270|shrimp|Garnelen, geschält, roh|Shrimp, peeled, raw|Shrimps,Krabben,Crevetten,Scampi|FISH
+15164|mussels|Miesmuscheln, ohne Schale, roh|Mussels, shelled, raw|Muscheln|FISH
+1123|egg|Ei, roh|Egg, raw|Eier,Hühnerei|EGG
+1129|egg_boiled|Ei, hart gekocht|Egg, hard-boiled|Eier,gekochtes Ei|EGG
+1124|eggwhite|Eiklar, roh|Egg white, raw|Eiweiß,Eiweiss|EGG
+1125|eggyolk|Eigelb, roh|Egg yolk, raw|Dotter|EGG
+1211|milk_whole|Vollmilch, 3,3 % Fett|Whole milk, 3.3% fat|Milch|DAIRY
+1174|milk_2|Milch, 2 % Fett|Milk, 2% fat|Milch,fettarme Milch|DAIRY
+1088|buttermilk|Buttermilch|Buttermilk||DAIRY
+1116|yogurt_whole|Naturjoghurt, Vollmilch|Plain yogurt, whole milk|Joghurt,Jogurt|DAIRY
+1117|yogurt_low|Naturjoghurt, fettarm|Plain yogurt, low fat|Joghurt,Jogurt|DAIRY
+1256|greekyogurt_0|Griechischer Joghurt, 0 % Fett|Greek yogurt, 0% fat|Joghurt|DAIRY
+1293|greekyogurt_whole|Griechischer Joghurt, Vollmilch|Greek yogurt, whole milk|Joghurt|DAIRY
+1015|cottage|Hüttenkäse, 2 % Fett|Cottage cheese, 2% fat|Körniger Frischkäse,Cottage Cheese|DAIRY
+1017|creamcheese|Frischkäse, Doppelrahmstufe|Cream cheese, full fat|Doppelrahmfrischkäse|DAIRY
+1037|ricotta|Ricotta, teilentrahmt|Ricotta, part skim||DAIRY
+1026|mozzarella|Mozzarella, Vollmilch|Mozzarella, whole milk||DAIRY
+1028|mozzarella_light|Mozzarella, light|Mozzarella, part skim|Mozzarella|DAIRY
+1022|gouda|Gouda|Gouda|Käse|DAIRY
+1018|edam|Edamer|Edam|Käse|DAIRY
+1040|emmental|Emmentaler|Swiss cheese (Emmental)|Käse,Emmentaler|DAIRY
+1033|parmesan|Parmesan|Parmesan|Käse,Parmigiano|DAIRY
+1019|feta|Feta|Feta|Schafskäse,Käse|DAIRY
+1007|camembert|Camembert|Camembert|Käse|DAIRY
+1009|cheddar|Cheddar|Cheddar|Käse|DAIRY
+1145|butter|Butter, ungesalzen|Butter, unsalted|Süßrahmbutter|DAIRY
+1053|cream|Schlagsahne, 36 % Fett|Whipping cream, 36% fat|Schlagsahne,Rahm|DAIRY
+1056|sourcream|Saure Sahne / Schmand, 19 % Fett|Sour cream, 19% fat|Schmand,Sauerrahm|DAIRY
+8120|oats|Haferflocken, roh|Rolled oats, dry|Hafer,Porridge|GRAIN
+20444|rice_white|Reis, weiß, roh|White rice, dry|Reis,Basmati,Langkornreis|GRAIN
+20445|rice_white_cooked|Reis, weiß, gekocht|White rice, cooked|Reis|GRAIN
+20036|rice_brown|Naturreis, roh|Brown rice, dry|Reis,Vollkornreis|GRAIN
+20037|rice_brown_cooked|Naturreis, gekocht|Brown rice, cooked|Reis,Vollkornreis|GRAIN
+20420|pasta|Nudeln, roh|Pasta, dry|Pasta,Spaghetti,Penne,Teigwaren|GRAIN
+20421|pasta_cooked|Nudeln, gekocht|Pasta, cooked|Pasta,Spaghetti|GRAIN
+20124|pasta_wholewheat|Vollkornnudeln, roh|Whole-wheat pasta, dry|Pasta,Nudeln,Vollkornpasta|GRAIN
+20125|pasta_wholewheat_cooked|Vollkornnudeln, gekocht|Whole-wheat pasta, cooked|Pasta,Nudeln|GRAIN
+20481|flour|Weizenmehl, Type 405|Wheat flour, white|Mehl|GRAIN
+20080|flour_wholegrain|Weizenvollkornmehl|Whole-wheat flour|Mehl,Vollkornmehl|GRAIN
+20064|ryeflour|Roggenmehl, Type 1150|Rye flour, medium|Mehl|GRAIN
+20140|spelt|Dinkel, ganzes Korn, roh|Spelt, whole grain, dry|Dinkelkörner|GRAIN
+20035|quinoa|Quinoa, roh|Quinoa, dry||GRAIN
+20137|quinoa_cooked|Quinoa, gekocht|Quinoa, cooked|Quinoa|GRAIN
+20028|couscous|Couscous, roh|Couscous, dry||GRAIN
+20012|bulgur|Bulgur, roh|Bulgur, dry||GRAIN
+20031|millet|Hirse, roh|Millet, dry||GRAIN
+20008|buckwheat|Buchweizen, roh|Buckwheat, dry||GRAIN
+20005|barley|Perlgraupen, roh|Pearl barley, dry|Gerste,Graupen|GRAIN
+20020|cornmeal|Polenta (Maisgrieß), roh|Polenta (cornmeal), dry|Polenta,Maismehl|GRAIN
+16069|lentils|Linsen, braun, getrocknet|Lentils, brown, dried|Linse,Tellerlinsen|LEGUME
+16144|redlentils|Rote Linsen, getrocknet|Red lentils, dried|Linsen|LEGUME
+16070|lentils_cooked|Linsen, gekocht|Lentils, cooked|Linsen|LEGUME
+16056|chickpeas|Kichererbsen, getrocknet|Chickpeas, dried|Kichererbse|LEGUME
+16358|chickpeas_can|Kichererbsen, Dose, abgetropft|Chickpeas, canned, drained|Kichererbsen|LEGUME
+16027|kidneybeans|Kidneybohnen, getrocknet|Kidney beans, dried|Bohnen|LEGUME
+16145|kidneybeans_can|Kidneybohnen, Dose, abgetropft|Kidney beans, canned, drained|Bohnen,Kidneybohnen|LEGUME
+16014|blackbeans|Schwarze Bohnen, getrocknet|Black beans, dried|Bohnen|LEGUME
+16049|whitebeans|Weiße Bohnen, getrocknet|White beans, dried|Bohnen|LEGUME
+16426|tofu|Tofu, fest, natur|Tofu, firm, plain||LEGUME
+16087|peanuts|Erdnüsse, ungeröstet, ungesalzen|Peanuts, raw, unsalted|Erdnuss,Nüsse|NUT
+16398|peanutbutter|Erdnussbutter, ungesalzen|Peanut butter, unsalted|Erdnussmus|NUT
+12061|almonds|Mandeln, mit Haut, naturbelassen|Almonds, with skin, natural|Mandel,Nüsse|NUT
+12155|walnuts|Walnüsse, ohne Schale|Walnuts, shelled|Walnuss,Nüsse|NUT
+12120|hazelnuts|Haselnüsse, ohne Schale|Hazelnuts, shelled|Haselnuss,Nüsse|NUT
+12087|cashews|Cashewkerne, ungeröstet|Cashews, raw|Cashew,Cashewnüsse,Nüsse|NUT
+12151|pistachios|Pistazien, ohne Schale, ungeröstet|Pistachios, shelled, raw|Pistazie,Nüsse|NUT
+12078|brazilnuts|Paranüsse, ohne Schale|Brazil nuts, shelled|Paranuss,Nüsse|NUT
+12131|macadamia|Macadamianüsse, ungeröstet|Macadamia nuts, raw|Nüsse|NUT
+12142|pecans|Pekannüsse, ohne Schale|Pecans, shelled|Nüsse|NUT
+12147|pinenuts|Pinienkerne|Pine nuts|Nüsse|NUT
+12104|coconut|Kokosnuss, Fruchtfleisch, frisch|Coconut meat, fresh|Kokos|NUT
+12006|chia|Chiasamen|Chia seeds|Chia|NUT
+12220|flaxseed|Leinsamen|Flaxseed|Leinsaat|NUT
+12036|sunflowerseeds|Sonnenblumenkerne, geschält|Sunflower seeds, hulled|Kerne|NUT
+12014|pumpkinseeds|Kürbiskerne, geschält|Pumpkin seeds, hulled|Kerne|NUT
+12023|sesame|Sesam, ungeschält|Sesame seeds, whole|Sesamsamen|NUT
+12012|hemp|Hanfsamen, geschält|Hemp seeds, hulled|Hanf|NUT
+4053|oliveoil|Olivenöl|Olive oil|Öl|FAT
+4582|rapeseedoil|Rapsöl|Rapeseed oil|Öl|FAT
+4060|sunfloweroil|Sonnenblumenöl|Sunflower oil|Öl|FAT
+4047|coconutoil|Kokosöl|Coconut oil|Kokosfett,Öl|FAT
+19296|honey|Honig|Honey||OTHER

@@ -161,6 +161,23 @@ await page.waitForTimeout(300);
 await shot(page, "voice-review");
 await page.close();
 
+// Built-in basic foods (decision #62): found offline, ranked first, marked VERIFIED, stored on first use.
+const basics = await open(1280, 900);
+await basics.getByRole("button", { name: "Add to lunch" }).click();
+// "+" remounts the docked panel; typing before it is back would land in the old search field.
+await basics.getByRole("heading", { name: "Add to lunch" }).waitFor();
+await basics.waitForTimeout(300);
+await basics.getByRole("textbox", { name: "Search" }).fill("Apfel");
+const firstRow = basics.getByRole("button", { name: /^Apfel, mit Schale, roh/ }).first();
+await firstRow.waitFor({ timeout: 10000 });
+if (!/VERIFIED/.test((await firstRow.textContent()) ?? "")) errors.push("basics: apple row has no VERIFIED badge");
+await firstRow.click();
+await basics.getByText("USDA values").first().waitFor({ timeout: 3000 });
+await shot(basics, "basics-portion");
+await basics.getByRole("button", { name: /^Add · / }).click();
+await basics.getByRole("textbox", { name: "Search" }).waitFor({ timeout: 3000 });
+await basics.close();
+
 // Open Food Facts search (decision #61), with canned answers: complete, plausible, local products first; duplicates
 // merged; hits without macros hidden behind a button; implausible values flagged with a way to fix them.
 const offPage = await open(1280, 900);

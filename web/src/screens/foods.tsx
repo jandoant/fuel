@@ -77,7 +77,7 @@ export function FoodDetailScreen({ id }: { id: string }) {
   const twoCols = d.servingLabel !== "100 g";
   return (
     <Page wide>
-      <ScreenHeader title={f.name} subtitle={[f.brand, f.sourceLabel, f.barcode].filter(Boolean).join(" · ")} backTo="/foods"
+      <ScreenHeader title={f.name} subtitle={[f.brand, f.trusted ? "Verified · USDA values" : f.sourceLabel, f.barcode].filter(Boolean).join(" · ")} backTo="/foods"
         right={<>
           <Button variant="ghost" size="icon" aria-label={f.favourite ? "Remove from favourites" : "Add to favourites"} onClick={() => mutate("setFavourite", { foodId: id, favourite: !f.favourite })}>
             <Heart className={f.favourite ? "fill-danger text-danger" : ""} />
@@ -101,6 +101,7 @@ export function FoodDetailScreen({ id }: { id: string }) {
             ))}
           </div>
           {f.source === "OPEN_FOOD_FACTS" && <p className="mt-3 text-[11px] font-medium text-subtle">Data from Open Food Facts (ODbL). Values you change are kept as your own and override the source.</p>}
+          {d.sourceNote && <p className="mt-3 text-[11px] font-medium text-subtle">Per 100 g of the edible part, in the state the name says. Source: {d.sourceNote}. Values you change are kept as your own and override the source.</p>}
         </Card>
         <div className="flex flex-col gap-4">
           <Card className="flex flex-col gap-1">
@@ -144,7 +145,7 @@ function UnitRow({ foodId, u }: { foodId: string; u: Unit }) {
       </button>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13px] font-bold">{u.name}</span>
-        <span className="block text-[11px] font-semibold text-muted">{u.isGrams ? `step ${u.step} g` : `${num(u.grams)} g each`}{u.source === "OPEN_FOOD_FACTS" ? " · Open Food Facts" : ""}</span>
+        <span className="block text-[11px] font-semibold text-muted">{u.isGrams ? `step ${u.step} g` : `${num(u.grams)} g each`}{u.source === "OPEN_FOOD_FACTS" ? " · Open Food Facts" : u.source === "REFERENCE" ? " · typical portion" : ""}</span>
       </span>
       {!locked && <Button variant="ghost" size="iconSm" aria-label={`Edit ${u.name}`} onClick={() => setEdit(true)}><Pencil /></Button>}
       {!locked && !u.isDefault && <Button variant="ghost" size="iconSm" aria-label={`Remove ${u.name}`} onClick={() => mutate("removeUnit", { foodId, unitId: u.id })}><Trash2 /></Button>}
@@ -190,7 +191,8 @@ export function FoodEditor({ id }: { id?: string }) {
   const [unitName, setUnitName] = React.useState("");
   const [unitGrams, setUnitGrams] = React.useState("");
   const [more, setMore] = React.useState(editing && NUTRIENTS.some((n) => !n.main && d?.values[n.key] != null));
-  const isOff = d?.food.source === "OPEN_FOOD_FACTS";
+  // Open Food Facts and built-in foods keep their source values; edits become the user's own overrides.
+  const isOff = d?.food.source === "OPEN_FOOD_FACTS" || d?.food.source === "BUILT_IN";
   const per100 = Object.fromEntries(Object.entries(vals).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, Number(v.replace(",", "."))]).filter(([, v]) => Number.isFinite(v)));
   // Live check of what is typed (decision #61); the maths runs in the engine.
   const check = useQuery<{ issues: string[]; macroKcal: number | null; complete: boolean }>("foodCheck", { per100 });
@@ -213,7 +215,7 @@ export function FoodEditor({ id }: { id?: string }) {
           <div className="grid gap-1.5"><Label htmlFor="f-name">Name</Label><Input id="f-name" value={name} onChange={(e) => setName(e.target.value)} disabled={isOff} placeholder="e.g. Skyr natur" /></div>
           <div className="grid gap-1.5"><Label htmlFor="f-brand">Brand (optional)</Label><Input id="f-brand" value={brand} onChange={(e) => setBrand(e.target.value)} disabled={isOff} /></div>
         </div>
-        {isOff && <p className="text-[12px] font-semibold text-muted">From Open Food Facts: name and brand stay as they are. Values you change are saved as your own and override the source.</p>}
+        {isOff && <p className="text-[12px] font-semibold text-muted">From {d?.food.source === "BUILT_IN" ? "Fuel's built-in foods (USDA)" : "Open Food Facts"}: name and brand stay as they are. Values you change are saved as your own and override the source.</p>}
         <div>
           <div className="mb-2 text-[11px] font-extrabold uppercase tracking-wide text-subtle">Per 100 g</div>
           <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">

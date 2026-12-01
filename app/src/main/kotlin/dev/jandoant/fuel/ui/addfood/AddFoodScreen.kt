@@ -117,7 +117,7 @@ fun AddFoodScreen(nav: Navigator, route: AddFoodRoute) {
                         style = FuelType.Small, color = FuelColors.Muted, modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
-                items(s.items, key = { it.key }) { item -> FoodRow(item, onOpen = { openDetail(nav, item) }, onAdd = { vm.open(item) }) }
+                items(s.items, key = { it.key }) { item -> FoodRow(item, onOpen = { openDetail(nav, vm, item) }, onAdd = { vm.open(item) }) }
                 if (query.isNotBlank()) {
                     item { Text("Open Food Facts", style = FuelType.MetaStrong, color = FuelColors.Muted, modifier = Modifier.padding(top = 8.dp)) }
                     items(s.remote, key = { it.key }) { item -> FoodRow(item, onOpen = { vm.open(item) }, onAdd = { vm.open(item) }) }
@@ -152,8 +152,8 @@ fun AddFoodScreen(nav: Navigator, route: AddFoodRoute) {
     }
 }
 
-private fun openDetail(nav: Navigator, item: FoodItem) = when (item) {
-    is FoodItem.Single -> nav.go(FoodDetailRoute(item.food.id))
+private fun openDetail(nav: Navigator, vm: AddFoodViewModel, item: FoodItem) = when (item) {
+    is FoodItem.Single -> vm.openDetail(item.food) { nav.go(FoodDetailRoute(it)) }
     is FoodItem.Recipe -> nav.go(RecipeDetailRoute(item.recipe.id))
     is FoodItem.Remote -> Unit
 }
@@ -180,6 +180,14 @@ private fun SearchField(value: String, onChange: (String) -> Unit, onMic: () -> 
     }
 }
 
+/** Built-in basic food (decision #62): values from USDA FoodData Central, not crowd-sourced. */
+@Composable
+private fun VerifiedTag() = Text(
+    "VERIFIED", style = FuelType.TinyStrong, color = FuelColors.AccentText, maxLines = 1,
+    modifier = Modifier.background(FuelColors.AccentBg, FuelShapes.Chip).padding(horizontal = 6.dp, vertical = 1.dp)
+        .semantics { contentDescription = "Verified: built-in food with USDA values" },
+)
+
 @Composable
 private fun FoodRow(item: FoodItem, onOpen: () -> Unit, onAdd: () -> Unit) {
     val (numbers, meta, recipeInfo) = when (item) {
@@ -204,6 +212,7 @@ private fun FoodRow(item: FoodItem, onOpen: () -> Unit, onAdd: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(item.name, style = FuelType.Body, color = FuelColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (recipeInfo != null) { Spacer(Modifier.width(6.dp)); Text(recipeInfo, style = FuelType.TinyStrong, color = FuelColors.Recipe, maxLines = 1) }
+                    if (item is FoodItem.Single && item.food.isTrusted) { Spacer(Modifier.width(6.dp)); VerifiedTag() }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(meta, style = FuelType.Meta, color = FuelColors.Muted, maxLines = 1)

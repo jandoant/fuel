@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeft, Barcode, Check, ChevronDown, Globe, Heart, Loader2, Mic, MicOff, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, Barcode, Check, ChevronDown, Globe, Heart, Loader2, Mic, MicOff, Plus, Search, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { engine } from "@/lib/engine";
@@ -313,6 +313,7 @@ function ItemRow({ it, onClick, onQuickAdd }: { it: ListItem; onClick: () => voi
           <span className="truncate text-[14px] font-bold">{it.name}</span>
           {it.favourite && <Heart className="size-3 shrink-0 fill-danger text-danger" />}
           {it.kind === "recipe" && <Badge variant="recipe">RECIPE</Badge>}
+          {it.trusted && <VerifiedBadge />}
         </span>
         <span className="flex items-baseline gap-2 truncate text-[11px] font-semibold text-muted">
           {it.brand && <span className="truncate">{it.brand}</span>}
@@ -326,6 +327,11 @@ function ItemRow({ it, onClick, onQuickAdd }: { it: ListItem; onClick: () => voi
     </button>
     </div>
   );
+}
+
+/** Built-in basic food (decision #62): values from USDA FoodData Central, not crowd-sourced. */
+export function VerifiedBadge() {
+  return <Badge variant="ok" title="Built-in food with USDA FoodData Central values"><ShieldCheck className="size-3" />VERIFIED</Badge>;
 }
 
 function OffRow({ it, onClick }: { it: OffItem; onClick: () => void }) {
@@ -381,7 +387,10 @@ function FoodPortion({ foodId, target, date, onAdd, onFix }: {
         <div className="flex items-start gap-3 pt-1">
           <div className="min-w-0 flex-1">
             <div className="text-[18px] font-extrabold leading-tight">{f.name}</div>
-            <div className="text-[12px] font-semibold text-muted">{[f.brand, f.sourceLabel].filter(Boolean).join(" · ")}</div>
+            <div className="flex items-center gap-1.5 text-[12px] font-semibold text-muted">
+              {f.trusted && <VerifiedBadge />}
+              <span className="truncate">{[f.brand, f.trusted ? "USDA values" : f.sourceLabel].filter(Boolean).join(" · ")}</span>
+            </div>
           </div>
           <button onClick={() => store.mutate("setFavourite", { foodId, favourite: !f.favourite })} aria-label={f.favourite ? "Remove from favourites" : "Add to favourites"}
             className="grid size-10 place-items-center rounded-full hover:bg-line-2">
