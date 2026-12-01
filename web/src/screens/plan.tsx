@@ -6,10 +6,10 @@ import { useQuery, useStore } from "@/lib/store";
 import { addDays, fmt, longDate, mondayOf, relativeDay, shortDate, weekday, dayNum } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { CalendarDay, Day, Recipe, Slot } from "@/lib/types";
-import { Card, MACROS, Page, RangeLine, ScreenHeader, StatusChip } from "@/components/fuel";
+import { MACROS, Page, RangeLine, ScreenHeader, StatusChip } from "@/components/fuel";
 import { MealTimeline, copyTo, mutate } from "@/components/entry";
 import { MicrosSection } from "@/components/micros";
-import { StickySummary, useScrolledPast } from "@/components/sticky-summary";
+import { CollapsingOverview } from "@/components/sticky-summary";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -47,7 +47,7 @@ export function DaySummaryCard({ day }: { day: Day }) {
   const cal = day.summary.calories;
   const lines = [day.summary.protein, day.summary.fat, day.summary.carbs, day.summary.fiber];
   return (
-    <Card className="flex flex-col gap-4">
+    <CollapsingOverview summary={day.summary} label="This day's calories and macros" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] font-semibold text-muted">
           {day.hasEstimates ? "Planned about " : "Planned "}
@@ -60,7 +60,7 @@ export function DaySummaryCard({ day }: { day: Day }) {
         {MACROS.map((m, i) => <RangeLine key={m.key} name={m.name} color={m.color} line={{ ...lines[i] }} />)}
       </div>
       <MicrosSection micros={day.micros} />
-    </Card>
+    </CollapsingOverview>
   );
 }
 
@@ -76,7 +76,6 @@ export function Plan() {
   const monday = mondayOf(selected);
   const sunday = addDays(monday, 6);
   const entryIds = day.sections.flatMap((s) => s.entries.map((e) => e.id));
-  const [overviewRef, past] = useScrolledPast<HTMLDivElement>();
   const offDays = week.filter((d) => d.date >= today && (d.planned?.kcal ?? 0) > 0 && d.state === "off");
 
   return (
@@ -93,27 +92,22 @@ export function Plan() {
           </div>
         }
       />
-      <StickySummary summary={day.summary} show={past} label="This day's calories and macros" />
       <WeekStrip week={week} selected={selected} today={today} onSelect={select} />
       {offDays.length > 0 && (
         <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-[12px] font-semibold text-warn">
           {offDays.length} upcoming {offDays.length === 1 ? "day doesn't" : "days don't"} fit the current calorie zone: {offDays.map((d) => weekday(d.date)).join(", ")}
         </p>
       )}
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-3">
-          <div ref={overviewRef}><DaySummaryCard day={day} /></div>
-          <div className="grid grid-cols-3 gap-2">
-            <Button variant="outline" onClick={() => setDialog("copy")} disabled={!entryIds.length}><Copy /> Copy day</Button>
-            <Button variant="outline" onClick={() => setDialog("template")}><BookOpen /> Use recipe</Button>
-            <Button variant="secondary" onClick={() => setDialog("shopping")}><ShoppingCart /> Shopping</Button>
-          </div>
-        </div>
-        <section className="flex flex-col gap-3">
-          <h2 className="text-[17px] font-extrabold">{longDate(selected)}</h2>
-          <MealTimeline sections={day.sections} date={selected} today={today} slots={slots} />
-        </section>
+      <DaySummaryCard day={day} />
+      <div className="grid grid-cols-3 gap-2">
+        <Button variant="outline" onClick={() => setDialog("copy")} disabled={!entryIds.length}><Copy /> Copy day</Button>
+        <Button variant="outline" onClick={() => setDialog("template")}><BookOpen /> Use recipe</Button>
+        <Button variant="secondary" onClick={() => setDialog("shopping")}><ShoppingCart /> Shopping</Button>
       </div>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-[17px] font-extrabold">{longDate(selected)}</h2>
+        <MealTimeline sections={day.sections} date={selected} today={today} slots={slots} />
+      </section>
       {dialog === "copy" && <CopyDayDialog from={selected} today={today} entryIds={entryIds} onClose={() => setDialog(null)} />}
       {dialog === "template" && <TemplateDialog date={selected} slots={slots} onClose={() => setDialog(null)} />}
       {dialog === "shopping" && <ShoppingDialog monday={monday} onClose={() => setDialog(null)} />}

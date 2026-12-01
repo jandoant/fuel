@@ -5,60 +5,92 @@ import type { Line, Summary } from "@/lib/types";
 import { CalorieBar, MACROS, toneText } from "./fuel";
 
 /*
- * Compact calories + macros bar that sticks to the top as soon as the full overview starts to scroll out of view
- * (Today and the meal plan). Tapping it scrolls back up to the full panel.
+ * The calories + macros overview on Today and the meal plan, as one panel that collapses while you scroll.
+ * The panel is sticky with a negative top, so it slides up until only its bottom strip is left on screen. Over that
+ * distance the full content fades out and the compact bar (calories + four macro bars) fades in in the same strip,
+ * driven by the scroll position, so it runs both ways and never shows both states at full strength.
+ * Must be a direct child of the page column (its sticky range is its parent).
  */
 
-/** True as soon as the element's top edge has scrolled above the top of the window (it starts to leave the view). */
-export function useScrolledPast<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
-  const ref = React.useRef<T>(null);
-  const [past, setPast] = React.useState(false);
+const GAP = 8; // space above the collapsed bar
+
+export function CollapsingOverview({ summary, label, className, children }: {
+  summary: Summary; label: string; className?: string; children: React.ReactNode;
+}) {
+  const card = React.useRef<HTMLElement>(null);
+  const strip = React.useRef<HTMLDivElement>(null);
+  const [sizes, setSizes] = React.useState({ full: 0, strip: 0 });
+  const [p, setP] = React.useState(0);
+
+  React.useLayoutEffect(() => {
+    const measure = () => setSizes({ full: card.current?.offsetHeight ?? 0, strip: strip.current?.offsetHeight ?? 0 });
+    const ro = new ResizeObserver(measure);
+    if (card.current) ro.observe(card.current);
+    if (strip.current) ro.observe(strip.current);
+    measure();
+    return () => ro.disconnect();
+  }, []);
+
+  const range = Math.max(1, sizes.full - sizes.strip - GAP);
   React.useEffect(() => {
     let frame = 0;
     const check = () => {
       frame = 0;
-      const el = ref.current;
-      if (el) setPast(el.getBoundingClientRect().top < 0);
+      const top = card.current?.getBoundingClientRect().top ?? 0;
+      setP(Math.max(0, Math.min(1, -top / range)));
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(check); };
     check();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); cancelAnimationFrame(frame); };
-  }, []);
-  return [ref, past];
+  }, [range]);
+
+  // The full content is gone by 60 % of the way, the bar arrives from 40 %: a short cross-fade, never both solid.
+  const fullOpacity = Math.max(0, 1 - p / 0.6);
+  const barOpacity = Math.max(0, Math.min(1, (p - 0.4) / 0.6));
+  const collapsed = p > 0.5;
+
+  return (
+    <section
+      ref={card}
+      className="sticky z-10 overflow-hidden rounded-[22px] bg-surface shadow-soft"
+      style={{ top: sizes.full ? GAP + sizes.strip - sizes.full : undefined }}
+    >
+      <div className={cn("p-4 sm:p-5", className)} style={{ opacity: fullOpacity }} aria-hidden={collapsed} inert={collapsed}>
+        {children}
+      </div>
+      <div ref={strip} className="pointer-events-none absolute inset-x-0 bottom-0 bg-surface" style={{ opacity: barOpacity }}>
+        <button
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          aria-label={`${label}, back to the full overview`}
+          aria-hidden={!collapsed}
+          tabIndex={collapsed ? 0 : -1}
+          className={cn("flex w-full flex-col gap-2 px-4 py-2.5 text-left", collapsed && "pointer-events-auto")}
+        >
+          <CompactSummary summary={summary} />
+        </button>
+      </div>
+    </section>
+  );
 }
 
-export function StickySummary({ summary, show, label }: { summary: Summary; show: boolean; label: string }) {
+function CompactSummary({ summary }: { summary: Summary }) {
   const cal = summary.calories;
   const lines: Line[] = [summary.protein, summary.fat, summary.carbs, summary.fiber];
   return (
-    // Zero-height sticky anchor: takes no room in the layout (the -mb cancels the page gap), the bar hangs below it.
-    <div className="sticky top-0 z-10 -mb-4 h-0">
-      <div className={cn("absolute inset-x-0 top-0 bg-bg pt-2 transition-opacity duration-200", show ? "opacity-100" : "pointer-events-none opacity-0")}>
-      <button
-        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-        aria-label={`${label}, back to the full overview`}
-        aria-hidden={!show}
-        tabIndex={show ? 0 : -1}
-        className={cn(
-          "flex w-full flex-col gap-2 rounded-[18px] border border-line bg-surface/95 px-4 py-2.5 text-left shadow-lift backdrop-blur transition-all duration-200",
-          show ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-3 opacity-0",
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-[13px] font-extrabold">Calories</span>
-          <div className="min-w-0 flex-1"><CalorieBar eaten={cal.eaten} planned={cal.planned} zone={cal.zone} height={6} /></div>
-          <span className="shrink-0 text-[12px] font-semibold text-muted tnum">
-            <b className="font-extrabold text-ink">{fmt(cal.planned)}</b>{cal.zone ? ` / ${fmt(cal.zone.target)}` : ""} kcal
-          </span>
-        </div>
-        <div className="grid grid-cols-4 gap-3">
-          {MACROS.map((m, i) => <MiniLine key={m.key} short={m.short} name={m.name} color={m.color} line={lines[i]} />)}
-        </div>
-      </button>
+    <>
+      <div className="flex items-center gap-3">
+        <span className="text-[13px] font-extrabold">Calories</span>
+        <div className="min-w-0 flex-1"><CalorieBar eaten={cal.eaten} planned={cal.planned} zone={cal.zone} height={6} /></div>
+        <span className="shrink-0 text-[12px] font-semibold text-muted tnum">
+          <b className="font-extrabold text-ink">{fmt(cal.planned)}</b>{cal.zone ? ` / ${fmt(cal.zone.target)}` : ""} kcal
+        </span>
       </div>
-    </div>
+      <div className="grid grid-cols-4 gap-3">
+        {MACROS.map((m, i) => <MiniLine key={m.key} short={m.short} name={m.name} color={m.color} line={lines[i]} />)}
+      </div>
+    </>
   );
 }
 
