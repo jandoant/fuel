@@ -1,3 +1,4 @@
+import * as React from "react";
 import { AlertTriangle } from "lucide-react";
 import { useQuery, useStore } from "@/lib/store";
 import { href, navigate } from "@/lib/router";
@@ -8,6 +9,7 @@ import { CalorieBar, Card, Legend, MacroRings, Page, ScreenHeader, toneText } fr
 import { MealTimeline } from "@/components/entry";
 import { MicrosSection } from "@/components/micros";
 import { Button } from "@/components/ui/button";
+import { StickySummary, useScrolledPast } from "@/components/sticky-summary";
 
 /* Today (PRD §7.1, Main.dc.html). Always today, no day switching. Numbers on top, the plan below (stacked at every width). */
 
@@ -57,6 +59,7 @@ export function Today() {
   const slots = useQuery<Slot[]>("slots");
   const energy = useQuery<Energy>("energy");
   const empty = day.sections.every((s) => s.entries.length === 0);
+  const [overviewRef, past] = useScrolledPast<HTMLDivElement>();
   return (
     <Page wide>
       <ScreenHeader
@@ -70,9 +73,10 @@ export function Today() {
           </a>
         }
       />
+      <StickySummary summary={day.summary} show={past} label="Today's calories and macros" />
       <div className="flex flex-col gap-5">
         <div className="flex flex-col gap-4">
-          <Card className="flex flex-col gap-5">
+          <Card ref={overviewRef as React.Ref<HTMLElement>} className="flex flex-col gap-5">
             <CaloriesBlock day={day} onClick={() => navigate("/energy")} />
             {energy.rate?.fastLossWarning && (
               <p className="rounded-[12px] bg-danger-bg px-3 py-2 text-[12px] font-semibold text-danger">
