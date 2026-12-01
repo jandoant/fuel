@@ -43,11 +43,31 @@ export function WeekStrip({ week, selected, today, onSelect }: { week: CalendarD
   );
 }
 
-export function DaySummaryCard({ day }: { day: Day }) {
+/** The week as one compact row for the collapsed overview: weekday, date, and a dot that shows whether the day fits. */
+function CompactWeek({ week, selected, today, onSelect }: { week: CalendarDay[]; selected: string; today: string; onSelect: (d: string) => void }) {
+  return (
+    <div role="tablist" aria-label="Days of the week" className="grid grid-cols-7 gap-1">
+      {week.map((d) => {
+        const on = d.date === selected;
+        const planned = d.planned?.kcal ?? 0;
+        return (
+          <button key={d.date} role="tab" aria-selected={on} onClick={() => onSelect(d.date)} aria-label={`${longDate(d.date)}, ${fmt(planned)} kcal planned`}
+            className={cn("flex h-9 items-center justify-center gap-1 rounded-[10px] border text-[12px] font-bold transition-colors", on ? "border-accent bg-accent-bg" : "border-transparent hover:bg-bg")}>
+            <span className={cn(d.date === today ? "text-accent-text" : "text-muted")}>{weekday(d.date).slice(0, 2)}</span>
+            <span>{dayNum(d.date)}</span>
+            {planned > 0 && <span className={cn("size-1.5 rounded-full", d.state === "fits" ? "bg-accent" : "bg-fat")} />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function DaySummaryCard({ day, collapsedTop }: { day: Day; collapsedTop?: React.ReactNode }) {
   const cal = day.summary.calories;
   const lines = [day.summary.protein, day.summary.fat, day.summary.carbs, day.summary.fiber];
   return (
-    <CollapsingOverview summary={day.summary} label="This day's calories and macros" className="flex flex-col gap-4">
+    <CollapsingOverview summary={day.summary} label="This day's calories and macros" className="flex flex-col gap-4" collapsedTop={collapsedTop}>
       <div className="flex items-center justify-between gap-3">
         <span className="text-[13px] font-semibold text-muted">
           {day.hasEstimates ? "Planned about " : "Planned "}
@@ -98,7 +118,7 @@ export function Plan() {
           {offDays.length} upcoming {offDays.length === 1 ? "day doesn't" : "days don't"} fit the current calorie zone: {offDays.map((d) => weekday(d.date)).join(", ")}
         </p>
       )}
-      <DaySummaryCard day={day} />
+      <DaySummaryCard day={day} collapsedTop={<CompactWeek week={week} selected={selected} today={today} onSelect={select} />} />
       <div className="grid grid-cols-3 gap-2">
         <Button variant="outline" onClick={() => setDialog("copy")} disabled={!entryIds.length}><Copy /> Copy day</Button>
         <Button variant="outline" onClick={() => setDialog("template")}><BookOpen /> Use recipe</Button>
