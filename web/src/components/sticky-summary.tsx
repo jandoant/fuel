@@ -14,8 +14,10 @@ import { CalorieBar, MACROS, toneText } from "./fuel";
 
 const GAP = 8; // space above the collapsed bar
 
-export function CollapsingOverview({ summary, label, className, children }: {
+export function CollapsingOverview({ summary, label, className, children, collapsedTop }: {
   summary: Summary; label: string; className?: string; children: React.ReactNode;
+  /** Extra row shown above the compact bar once collapsed (the plan's week days). */
+  collapsedTop?: React.ReactNode;
 }) {
   const card = React.useRef<HTMLElement>(null);
   const strip = React.useRef<HTMLDivElement>(null);
@@ -61,6 +63,9 @@ export function CollapsingOverview({ summary, label, className, children }: {
         {children}
       </div>
       <div ref={strip} className="pointer-events-none absolute inset-x-0 bottom-0 bg-surface" style={{ opacity: barOpacity }}>
+        {collapsedTop && (
+          <div className={cn("px-3 pt-2.5", collapsed && "pointer-events-auto")} aria-hidden={!collapsed} inert={!collapsed}>{collapsedTop}</div>
+        )}
         <button
           onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
           aria-label={`${label}, back to the full overview`}
