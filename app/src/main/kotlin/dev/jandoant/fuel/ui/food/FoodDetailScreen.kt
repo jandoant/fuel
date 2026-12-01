@@ -110,6 +110,7 @@ fun FoodDetailScreen(nav: Navigator, foodId: String) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SourceChip("Source: ${f.source.label}")
             if (f.source == FoodSource.OPEN_FOOD_FACTS) SourceChip("Cached")
+            if (f.isTrusted) SourceChip("Verified · per 100 g edible part, as named")
             if (f.overrides.values.isNotEmpty()) SourceChip("Edited locally")
             if (f.favourite) SourceChip("Favorite")
         }

@@ -1,6 +1,7 @@
 package dev.jandoant.fuel.engine
 
 import dev.jandoant.fuel.core.domain.Food
+import dev.jandoant.fuel.core.food.BuiltInFoods
 import dev.jandoant.fuel.core.domain.MealSlot
 import dev.jandoant.fuel.core.domain.PlanEntry
 import dev.jandoant.fuel.core.domain.Portion
@@ -137,6 +138,8 @@ data class FoodDto(
     val issues: List<String> = emptyList(),
     /** Energy computed from the macros, for the "doesn't add up" hint; null while a macro is missing. */
     val macroKcal: Int? = null,
+    /** A built-in basic food with curated values (decision #62). */
+    val trusted: Boolean = false,
 )
 
 @Serializable data class NutrientRowDto(val key: String, val label: String, val unit: String, val per100: Double?, val perServing: Double?, val overridden: Boolean, val indent: Boolean)
@@ -145,6 +148,8 @@ data class FoodDto(
 data class FoodDetailDto(
     val food: FoodDto, val nutrients: List<NutrientRowDto>, val servingLabel: String, val servingGrams: Double,
     val usedInEntries: Int, val usedInRecipes: Int, val sourceValues: Map<String, Double>, val values: Map<String, Double>,
+    /** Where a built-in food's values come from ("USDA FoodData Central … #171688: Apples, raw, with skin"). */
+    val sourceNote: String? = null,
 )
 
 @Serializable
@@ -159,6 +164,8 @@ data class ListItemDto(
     val kind: String, val id: String, val name: String, val brand: String?, val favourite: Boolean,
     val amountLabel: String, val numbers: NumbersDto, val hasEnergy: Boolean,
     val unitId: String?, val amount: Double?, val ingredientCount: Int, val custom: Boolean,
+    /** A built-in basic food with curated values (decision #62), shown with a "Verified" badge. */
+    val trusted: Boolean = false,
 )
 
 object Views {
@@ -234,7 +241,7 @@ object Views {
             f.id, f.name, f.brand, f.displayName, f.barcode, f.source.name, f.source.label, f.favourite, hidden, f.isEditedByYou,
             f.createdByYou, f.hasEnergy, f.missing.map { it.label }, numbers(f.per100g.macros()), unit.id, amount, p.label,
             numbers(p.numbers), f.units.map(::unit), FoodQuality.issues(f.per100g).map { it.label },
-            FoodQuality.macroKcal(f.per100g)?.roundToInt(),
+            FoodQuality.macroKcal(f.per100g)?.roundToInt(), f.isTrusted,
         )
     }
 
@@ -252,6 +259,7 @@ object Views {
         return FoodDetailDto(
             food(f, hidden), rows, serving?.let { "${it.shortName} (${Amounts.formatNumber(it.grams)} g)" } ?: "100 g", servingGrams,
             entries, recipes, f.sourcePer100g.values.mapKeys { it.key.name }, per100.values.mapKeys { it.key.name },
+            BuiltInFoods.byFoodId(f.id)?.takeIf { f.isTrusted }?.let { "${BuiltInFoods.SOURCE}, FDC ${it.fdcId}: ${it.sourceDescription}" },
         )
     }
 
@@ -262,7 +270,7 @@ object Views {
 
     fun foodItem(p: Portion) = ListItemDto(
         "food", p.food.id, p.food.name, p.food.brand, p.food.favourite, p.label, numbers(p.numbers), p.food.hasEnergy,
-        p.unit.id, p.amount, 0, p.food.createdByYou,
+        p.unit.id, p.amount, 0, p.food.createdByYou, p.food.isTrusted,
     )
 
     fun foodItem(f: Food) = foodItem(Portion("", f, f.defaultUnit, Amounts.defaultAmount(f.defaultUnit)))

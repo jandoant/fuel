@@ -13,6 +13,7 @@ import dev.jandoant.fuel.core.domain.Portion
 import dev.jandoant.fuel.core.domain.PortionKey
 import dev.jandoant.fuel.core.domain.RecipeTag
 import dev.jandoant.fuel.core.domain.RecipeTemplate
+import dev.jandoant.fuel.core.food.BuiltInFoods
 import dev.jandoant.fuel.core.model.Amounts
 import dev.jandoant.fuel.core.model.Nutrient
 import dev.jandoant.fuel.core.model.Nutrients
@@ -67,13 +68,22 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
 
     // --- Domain view ---------------------------------------------------------------------------------------------
 
-    /** Every food including hidden ones: entries and recipes resolve their foods here. */
+    /**
+     * Every food including hidden ones: entries and recipes resolve their foods here. Built-in basic foods that were
+     * never used are in it too (decision #62), so they can be looked at and weighed before a row exists; their rows
+     * are written when they are first used ([builtInDrafts]).
+     */
     val catalog: Map<String, Food> by lazy {
         val units = live(Tables.UNIT).groupBy { it.data.str("foodId").orEmpty() }
-        live(Tables.FOOD).associate { r -> r.id to foodOf(r, units[r.id].orEmpty()) }
+        BUILT_IN_CATALOG + live(Tables.FOOD).associate { r -> r.id to foodOf(r, units[r.id].orEmpty()) }
     }
 
-    fun isHidden(foodId: String): Boolean = liveRow(Tables.FOOD, foodId)?.data?.bool("hidden") ?: true
+    /** Hidden from lists; an unknown id counts as hidden, an unused built-in food does not. */
+    fun isHidden(foodId: String): Boolean =
+        liveRow(Tables.FOOD, foodId)?.data?.bool("hidden") ?: !BuiltInFoods.isBuiltInId(foodId)
+
+    /** A built-in food that is stored and not hidden (it shows up in the user's own lists then). */
+    fun isStoredVisible(foodId: String): Boolean = liveRow(Tables.FOOD, foodId)?.data?.bool("hidden") == false
 
     val visibleFoods: List<Food> by lazy {
         live(Tables.FOOD).filter { !it.data.bool("hidden") }.mapNotNull { catalog[it.id] }
@@ -427,6 +437,26 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
         return Change(drafts, foodId)
     }
 
+    /**
+     * Rows that make the built-in food [foodId] a real food (decision #62): the food with its USDA values and its
+     * units, all with fixed ids so every device writes the same rows. A stored but hidden one is shown again when
+     * [unhide] is set (the user picked it from search). Empty for any other food.
+     */
+    fun builtInDrafts(foodId: String, now: Long, unhide: Boolean): List<Draft> {
+        val b = BuiltInFoods.byFoodId(foodId) ?: return emptyList()
+        liveRow(Tables.FOOD, foodId)?.let { r ->
+            return if (unhide && r.data.bool("hidden")) listOf(Draft(Tables.FOOD, foodId, r.data.with("hidden" to false))) else emptyList()
+        }
+        val food = Draft(Tables.FOOD, foodId, columns(
+            "id" to foodId, "name" to b.name, "brand" to null, "barcode" to null, "source" to FoodSource.BUILT_IN.name,
+            "nutrientsJson" to encodeNutrients(b.per100g), "overridesJson" to "{}", "favourite" to false, "createdAt" to now,
+            "lastUsedAt" to null, "hidden" to false,
+        ))
+        return listOf(food) + b.units.mapIndexed { i, u ->
+            unitDraft(u.id, foodId, u.name, u.grams, u.step, u.min, u.max, u.isDefault, u.source, i)
+        }
+    }
+
     // --- Recipes -------------------------------------------------------------------------------------------------
 
     fun createRecipe(name: String, tags: Set<RecipeTag>, portions: List<PortionDraft>, now: Long): Change {
@@ -540,6 +570,8 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
         ))
 
     companion object {
+        private val BUILT_IN_CATALOG: Map<String, Food> by lazy { BuiltInFoods.all.associate { it.foodId to it.toFood() } }
+
         fun foodOf(r: Row, units: List<Row>): Food {
             val d = r.data
             return Food(
@@ -547,7 +579,7 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
                 name = d.str("name").orEmpty(),
                 brand = d.str("brand"),
                 barcode = d.str("barcode"),
-                source = FoodSource.entries.firstOrNull { it.name == d.str("source") } ?: FoodSource.CUSTOM,
+                source = FoodSource.of(d.str("source")),
                 sourcePer100g = decodeNutrients(d.str("nutrientsJson")),
                 overrides = decodeNutrients(d.str("overridesJson")),
                 favourite = d.bool("favourite"),

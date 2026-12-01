@@ -2,6 +2,7 @@ package dev.jandoant.fuel.engine
 
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.FuzzySearch
+import dev.jandoant.fuel.core.food.BuiltInFoods
 import dev.jandoant.fuel.core.domain.MealSlot
 import dev.jandoant.fuel.core.domain.OffRanking
 import dev.jandoant.fuel.core.domain.RecipeTag
@@ -217,9 +218,8 @@ class Engine {
         val withRecipes = a.bool("recipes") ?: true
         val limit = a.int("limit") ?: 200
         val items: List<ListItemDto> = if (q.isNotEmpty()) {
-            val foods = FuzzySearch.filter(db.visibleFoods, q) { it.displayName }.map(Views::foodItem)
             val recipes = if (withRecipes) FuzzySearch.filter(db.recipes, q) { it.name }.map(Views::recipeItem) else emptyList()
-            recipes + foods
+            recipes + searchFoods(q).map(Views::foodItem)
         } else when (tab) {
             "favorites" -> (if (withRecipes) db.recipes.filter { it.favourite }.map(Views::recipeItem) else emptyList()) +
                 db.visibleFoods.filter { it.favourite }.map(Views::foodItem)
@@ -229,6 +229,19 @@ class Engine {
             else -> db.lastAdded.map(Views::foodItem).ifEmpty { db.visibleFoods.take(30).map(Views::foodItem) }
         }
         return enc(ListSerializer(ListItemDto.serializer()), items.take(limit))
+    }
+
+    /**
+     * Own foods and built-in basic foods (decision #62) in one ranking, best match first; on a tie the user's own
+     * food comes first. Built-in foods the user already has (stored and visible) appear once, as their own copy.
+     */
+    private fun searchFoods(q: String): List<Food> {
+        val own = db.visibleFoods
+        val builtIn = BuiltInFoods.all.filter { !db.isStoredVisible(it.foodId) }
+        val ownText = own.associate { it.id to (BuiltInFoods.byFoodId(it.id)?.searchText ?: it.displayName) }
+        val candidates: List<Pair<Food, String>> = own.map { it to ownText.getValue(it.id) } +
+            builtIn.map { db.catalog[it.foodId]!! to it.searchText }
+        return FuzzySearch.filter(candidates, q) { it.second }.map { it.first }
     }
 
     private fun amount(a: JsonObject): JsonElement {
@@ -278,7 +291,7 @@ class Engine {
     private fun voice(text: String): JsonElement {
         val items = VoiceParser.parse(text)
         return JsonArray(items.map { item ->
-            val candidates = FuzzySearch.filter(db.visibleFoods, item.query) { it.displayName }.take(5)
+            val candidates = searchFoods(item.query).take(5)
             val best = candidates.firstOrNull()
             val resolved = best?.let { VoiceResolver.resolve(item, it.units) }
             buildJsonObject {
@@ -342,7 +355,23 @@ class Engine {
 
     // --- Mutations ---------------------------------------------------------------------------------------------------
 
-    fun mutate(name: String, a: JsonObject, now: Long): Change = when (name) {
+    /**
+     * Runs a change. A built-in basic food it uses that has no row yet gets its rows first (decision #62), so the
+     * change sees a real food and the rows travel to the other devices together with it.
+     */
+    fun mutate(name: String, a: JsonObject, now: Long): Change {
+        val ids = buildSet {
+            a.str("foodId")?.let(::add)
+            if (a["portions"] is JsonArray) a.portions("portions").forEach { add(it.foodId) }
+        }.filter { BuiltInFoods.isBuiltInId(it) }
+        val ensure = ids.flatMap { db.builtInDrafts(it, now, unhide = name in ADDS) }
+        if (ensure.isEmpty()) return run(db, name, a, now)
+        val withFoods = db.apply(ensure.map { Row(it.tbl, it.id, Long.MAX_VALUE, "", false, it.data!!) })
+        val c = run(withFoods, name, a, now)
+        return if (c.error != null) c else c.copy(drafts = ensure + c.drafts)
+    }
+
+    private fun run(db: Db, name: String, a: JsonObject, now: Long): Change = when (name) {
         "addSingle" -> db.addSingle(a.date("date")!!, a.str("slotId")!!, PortionDraft(a.str("foodId")!!, a.str("unitId").orEmpty(), a.dbl("amount")!!), a.bool("eaten") ?: false, now)
         "addRecipe" -> db.addRecipe(a.date("date")!!, a.str("slotId")!!, a.str("recipeId")!!, a["portions"]?.let { a.portions("portions") }, a.bool("eaten") ?: false, now)
         "setEaten" -> db.setEaten(a.str("entryId")!!, a.bool("eaten")!!, now)
@@ -379,6 +408,9 @@ class Engine {
     }
 
     companion object {
+        /** Changes that add a food somewhere: a hidden built-in food picked from search is shown again. */
+        private val ADDS = setOf("addSingle", "addIngredient", "addRecipe", "createRecipe", "setRecipeIngredients", "setFavourite")
+
         fun <T> enc(s: KSerializer<T>, v: T): JsonElement = WireJson.encodeToJsonElement(s, v)
 
         fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeUnless { it is JsonNull }?.content

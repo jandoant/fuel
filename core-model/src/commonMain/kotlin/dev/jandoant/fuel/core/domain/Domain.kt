@@ -15,7 +15,17 @@ import kotlinx.datetime.LocalDate
  * Plain domain models shared by the data layer and the UI. No Android types.
  */
 
-enum class FoodSource(val label: String) { OPEN_FOOD_FACTS("Open Food Facts"), CUSTOM("Your food") }
+enum class FoodSource(val label: String) {
+    OPEN_FOOD_FACTS("Open Food Facts"),
+    CUSTOM("Your food"),
+    /** Fuel's built-in basic foods with values from USDA FoodData Central (decision #62). */
+    BUILT_IN("Fuel basics (USDA)");
+
+    companion object {
+        /** Lenient parse for synced rows: an unknown name (a newer app version) reads as an own food. */
+        fun of(name: String?): FoodSource = entries.firstOrNull { it.name == name } ?: CUSTOM
+    }
+}
 
 data class Food(
     val id: String,
@@ -41,9 +51,12 @@ data class Food(
     fun unit(id: String): ServingUnit = units.firstOrNull { it.id == id } ?: defaultUnit
     val displayName: String get() = if (brand.isNullOrBlank()) name else "$name ($brand)"
 
-    /** An Open Food Facts product the user changed: filled-in or corrected values, or own serving units. */
+    /** An Open Food Facts product or built-in food the user changed: filled-in or corrected values, or own units. */
     val isEditedByYou: Boolean get() =
-        source == FoodSource.OPEN_FOOD_FACTS && (overrides.values.isNotEmpty() || units.any { it.source == UnitSource.USER })
+        source != FoodSource.CUSTOM && (overrides.values.isNotEmpty() || units.any { it.source == UnitSource.USER })
+
+    /** Values from a curated reference database (built-in basic foods), not crowd-sourced. */
+    val isTrusted: Boolean get() = source == FoodSource.BUILT_IN
 
     /** "Created by you" filter on My foods: own foods plus Open Food Facts products the user changed. */
     val createdByYou: Boolean get() = source == FoodSource.CUSTOM || isEditedByYou

@@ -3,6 +3,8 @@ package dev.jandoant.fuel.data.repo
 import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.FoodSource
+import dev.jandoant.fuel.core.domain.FuzzySearch
+import dev.jandoant.fuel.core.food.BuiltInFoods
 import dev.jandoant.fuel.core.domain.Portion
 import dev.jandoant.fuel.core.model.Amounts
 import dev.jandoant.fuel.core.model.Nutrients
@@ -20,14 +22,14 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlin.math.roundToInt
 
-fun ServingUnitEntity.toDomain() = ServingUnit(id, name, grams, step, min, max, isDefault, UnitSource.valueOf(source))
+fun ServingUnitEntity.toDomain() = ServingUnit(id, name, grams, step, min, max, isDefault, UnitSource.entries.firstOrNull { it.name == source } ?: UnitSource.USER)
 
 fun FoodEntity.toDomain(units: List<ServingUnitEntity>) = Food(
     id = id,
     name = name,
     brand = brand,
     barcode = barcode,
-    source = FoodSource.valueOf(source),
+    source = FoodSource.of(source),
     sourcePer100g = DbJson.decode(nutrientsJson),
     overrides = DbJson.decode(overridesJson),
     favourite = favourite,
@@ -73,10 +75,50 @@ class FoodRepository(
         return f.toDomain(dao.unitsFor(listOf(id)))
     }
 
+    /**
+     * Own foods plus Fuel's built-in basic foods (decision #62) in one ranking, best match first; on a tie the user's
+     * own food comes first. A built-in food that was never used is returned as it would be stored ([ensureStored]
+     * writes its rows when it is added); one the user already has appears once, as their copy.
+     */
     suspend fun searchLocal(q: String): List<Food> {
         val list = dao.search(q.trim())
         val units = dao.unitsFor(list.map { it.id }).groupBy { it.foodId }
-        return list.map { it.toDomain(units[it.id].orEmpty()) }
+        val own = list.map { it.toDomain(units[it.id].orEmpty()) }
+        val ownIds = own.map { it.id }.toSet()
+        val builtIn = BuiltInFoods.search(q, limit = 25).filter { it.foodId !in ownIds }
+        val candidates = own.map { it to (BuiltInFoods.byFoodId(it.id)?.searchText ?: it.displayName) } +
+            builtIn.map { it.toFood() to it.searchText }
+        val ranked = FuzzySearch.filter(candidates, q) { it.second }.map { it.first }
+        // The SQL LIKE match can find something the word search does not; keep those at the end.
+        return ranked + own.filter { f -> ranked.none { it.id == f.id } }
+    }
+
+    /**
+     * Writes the rows of built-in foods among [foods] that are not stored yet (fixed ids, so the phone and the web
+     * write the same rows) and shows hidden ones again. Other foods are left alone.
+     */
+    suspend fun ensureStored(foods: Collection<Food>) {
+        val builtIn = foods.mapNotNull { BuiltInFoods.byFoodId(it.id) }.distinctBy { it.key }
+        if (builtIn.isEmpty()) return
+        db.tx {
+            for (b in builtIn) {
+                val existing = dao.byId(b.foodId)
+                if (existing != null) {
+                    if (existing.hidden) dao.update(existing.copy(hidden = false))
+                    continue
+                }
+                dao.insert(
+                    FoodEntity(
+                        id = b.foodId, name = b.name, source = FoodSource.BUILT_IN.name,
+                        nutrientsJson = DbJson.encode(b.per100g), createdAt = now(),
+                    ),
+                )
+                dao.insertUnits(b.units.mapIndexed { i, u ->
+                    ServingUnitEntity(id = u.id, foodId = b.foodId, name = u.name, grams = u.grams, step = u.step, min = u.min,
+                        max = u.max, isDefault = u.isDefault, source = u.source.name, sortOrder = i)
+                })
+            }
+        }
     }
 
     /** Barcode lookup: local cache first (works offline), then Open Food Facts. */

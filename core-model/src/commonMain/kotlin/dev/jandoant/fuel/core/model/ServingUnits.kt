@@ -4,7 +4,11 @@ import dev.jandoant.fuel.core.sync.Ids
 import kotlin.math.abs
 import kotlin.math.roundToLong
 
-enum class UnitSource { BUILT_IN, OPEN_FOOD_FACTS, USER }
+/**
+ * Where a serving unit came from. [BUILT_IN] is the locked gram unit every food has; [REFERENCE] marks the typical
+ * portions of Fuel's built-in basic foods (decision #62), which the user may edit or remove like any other unit.
+ */
+enum class UnitSource { BUILT_IN, OPEN_FOOD_FACTS, USER, REFERENCE }
 
 /**
  * A serving unit of one food (PRD §5.1, §7.3). Grams always exist ([isGrams]); its name and weight are locked,
