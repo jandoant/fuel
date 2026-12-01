@@ -19,6 +19,7 @@ import { Switch } from "./ui/switch";
 import { Badge } from "./ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Textarea } from "./ui/textarea";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
 
 /*
  * "Add food" (PRD §7.2): search own foods and recipes, Open Food Facts, a barcode typed in, or a German sentence
@@ -87,6 +88,7 @@ function AddFoodBody({ target, voice, onDone, onLeave, onSlot, Title, Descriptio
   Title: TextComp; Description: TextComp; headerClass?: string;
 }) {
   const [step, setStep] = React.useState<Step>(voice ? { kind: "voice" } : { kind: "list" });
+  const [quick, setQuick] = React.useState<ListItem | null>(null);
   const [ownSlot, setOwnSlot] = React.useState(target.kind === "plan" ? target.slotId : "");
   const slotId = onSlot && target.kind === "plan" ? target.slotId : ownSlot;
   const setSlotId = onSlot ?? setOwnSlot;
@@ -148,7 +150,12 @@ function AddFoodBody({ target, voice, onDone, onLeave, onSlot, Title, Descriptio
       <div className="flex min-h-0 flex-1 flex-col">
         {step.kind === "list" && (
           <FoodSearch recipesAllowed={recipesAllowed} onFood={(id) => setStep({ kind: "food", foodId: id })}
-            onRecipe={(id) => setStep({ kind: "recipe", recipeId: id })} onVoice={() => setStep({ kind: "voice" })} onClose={onLeave} />
+            onRecipe={(id) => setStep({ kind: "recipe", recipeId: id })} onVoice={() => setStep({ kind: "voice" })} onClose={onLeave}
+            onQuickAdd={setQuick} />
+        )}
+        {quick && (
+          <QuickAddDialog key={quick.id} item={quick} target={target} date={date} onClose={() => setQuick(null)}
+            onAdd={(p, eaten) => { if (commit([{ food: p }], eaten)) { setQuick(null); onDone(); } }} />
         )}
         {step.kind === "food" && (
           <FoodPortion key={step.foodId} foodId={step.foodId} target={target} date={date}
@@ -168,8 +175,9 @@ function AddFoodBody({ target, voice, onDone, onLeave, onSlot, Title, Descriptio
 
 /* ---------- search ---------- */
 
-function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose }: {
+function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose, onQuickAdd }: {
   recipesAllowed: boolean; onFood: (id: string) => void; onRecipe: (id: string) => void; onVoice: () => void; onClose: () => void;
+  onQuickAdd: (it: ListItem) => void;
 }) {
   const [q, setQ] = React.useState("");
   const [tab, setTab] = React.useState<string>("recent");
@@ -232,7 +240,8 @@ function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose }: {
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {items.map((it) => <ItemRow key={`${it.kind}-${it.id}`} it={it} onClick={() => (it.kind === "recipe" ? onRecipe(it.id) : onFood(it.id))} />)}
+        {items.map((it) => <ItemRow key={`${it.kind}-${it.id}`} it={it} onClick={() => (it.kind === "recipe" ? onRecipe(it.id) : onFood(it.id))}
+          onQuickAdd={() => onQuickAdd(it)} />)}
         {!items.length && !q && (
           <p className="px-3 py-8 text-center text-[13px] font-semibold text-muted">
             {tab === "favorites" ? "No favourites yet. Tap the heart on a food to keep it here." : tab === "recent" ? "Nothing added yet. Search for a food, or look it up on Open Food Facts." : "Nothing here yet."}
@@ -260,12 +269,22 @@ function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose }: {
   );
 }
 
-function ItemRow({ it, onClick }: { it: ListItem; onClick: () => void }) {
+/**
+ * One row of the list. Foods get a plus button that opens the quick amount dialog; the rest of the row opens the
+ * full portion step. Recipes keep their "R" tile, because their amounts are set per ingredient.
+ */
+function ItemRow({ it, onClick, onQuickAdd }: { it: ListItem; onClick: () => void; onQuickAdd: () => void }) {
   return (
-    <button onClick={onClick} className="flex w-full items-center gap-3 rounded-[14px] px-2.5 py-2.5 text-left hover:bg-bg">
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-[11px] text-[13px] font-extrabold", it.kind === "recipe" ? "bg-recipe-bg text-recipe" : "bg-bg text-muted")}>
-        {it.kind === "recipe" ? "R" : it.name.slice(0, 1).toUpperCase()}
-      </span>
+    <div className="flex w-full items-center gap-1 rounded-[14px] pl-1 hover:bg-bg">
+      {it.kind === "recipe" ? (
+        <span className="m-1.5 grid size-9 shrink-0 place-items-center rounded-[11px] bg-recipe-bg text-[13px] font-extrabold text-recipe">R</span>
+      ) : (
+        <button onClick={onQuickAdd} aria-label={`Quick add ${it.name}`}
+          className="m-1.5 grid size-9 shrink-0 place-items-center rounded-full bg-accent-bg text-accent-text transition hover:bg-accent hover:text-white active:scale-95">
+          <Plus className="size-5" strokeWidth={2.75} />
+        </button>
+      )}
+    <button onClick={onClick} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pr-2.5 text-left">
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-[14px] font-bold">{it.name}</span>
@@ -282,6 +301,7 @@ function ItemRow({ it, onClick }: { it: ListItem; onClick: () => void }) {
         <MacroText n={it.numbers} className="text-[10px]" />
       </span>
     </button>
+    </div>
   );
 }
 
@@ -341,15 +361,7 @@ function FoodPortion({ foodId, target, date, onAdd }: { foodId: string; target: 
         {!f.hasEnergy && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-[12px] font-semibold text-warn">Open Food Facts has no calories for this product. Add them under My foods so the day counts correctly.</p>}
         <AmountStepper foodId={foodId} unitId={unitId} amount={amount} units={f.units} name={f.name} commitDelay={250}
           onChange={(u, a) => { setUnitId(u); setAmount(a); }} />
-        <div className="grid grid-cols-5 gap-2 rounded-[16px] bg-bg p-3 text-center">
-          <div><div className="text-[17px] font-extrabold tnum">{fmt(numbers.kcal)}</div><div className="text-[10px] font-bold text-muted">kcal</div></div>
-          {MACROS.map((m) => (
-            <div key={m.key}>
-              <div className="text-[17px] font-extrabold tnum" style={{ color: m.color }}>{numbers[m.key === "protein" ? "p" : m.key === "fat" ? "f" : m.key === "carbs" ? "c" : "fib"]}</div>
-              <div className="text-[10px] font-bold text-muted">{m.name}</div>
-            </div>
-          ))}
-        </div>
+        <PortionNumbers numbers={numbers} />
         {target.kind === "plan" && <Effect date={date} portions={[portion]} />}
         {target.kind === "plan" && <EatenSwitch eaten={eaten} setEaten={setEaten} />}
       </div>
@@ -357,6 +369,69 @@ function FoodPortion({ foodId, target, date, onAdd }: { foodId: string; target: 
         <Button size="lg" className="w-full" onClick={() => onAdd(portion, eaten)}><Check /> {target.kind === "pick" ? "Use this" : "Add"} · {fmt(numbers.kcal)} kcal</Button>
       </div>
     </>
+  );
+}
+
+function PortionNumbers({ numbers }: { numbers: Numbers }) {
+  return (
+    <div className="grid grid-cols-5 gap-2 rounded-[16px] bg-bg p-3 text-center">
+      <div><div className="text-[17px] font-extrabold tnum">{fmt(numbers.kcal)}</div><div className="text-[10px] font-bold text-muted">kcal</div></div>
+      {MACROS.map((m) => (
+        <div key={m.key}>
+          <div className="text-[17px] font-extrabold tnum" style={{ color: m.color }}>{numbers[m.key === "protein" ? "p" : m.key === "fat" ? "f" : m.key === "carbs" ? "c" : "fib"]}</div>
+          <div className="text-[10px] font-bold text-muted">{m.name}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Quick add from the list's plus button: type the amount and see straight away how the day's calories and macros
+ * change. Nothing is logged until "Add" is pressed (the confirm step).
+ */
+function QuickAddDialog({ item, target, date, onAdd, onClose }: {
+  item: ListItem; target: AddTarget; date: string; onAdd: (p: PortionDraft, eaten: boolean) => void; onClose: () => void;
+}) {
+  const detail = useQuery<FoodDetail | null>("food", { id: item.id });
+  const today = useStore((s) => s.today);
+  // Start from the amount the row shows (the last-added amount on Recent), else the food's default serving.
+  const [unitId, setUnitId] = React.useState(item.unitId ?? detail?.food.defaultUnitId ?? "");
+  const [amount, setAmount] = React.useState(item.amount ?? detail?.food.defaultAmount ?? 1);
+  const [eaten, setEaten] = React.useState(date < today);
+  const content = React.useRef<HTMLDivElement>(null);
+  const f = detail?.food;
+  const portion: PortionDraft = { foodId: item.id, unitId, amount };
+  const numbers = f ? engine.query<Numbers>("portion", { portions: [portion] }) : null;
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent ref={content} className="gap-3.5"
+        onOpenAutoFocus={(e) => {
+          // Land in the amount field with the number selected, so typing replaces it.
+          const input = content.current?.querySelector<HTMLInputElement>("input[inputmode=decimal]");
+          if (input) { e.preventDefault(); input.focus(); }
+        }}>
+        <DialogHeader>
+          <DialogTitle className="truncate">{item.name}</DialogTitle>
+          <DialogDescription className="truncate">{f ? [f.brand, f.sourceLabel].filter(Boolean).join(" · ") || "How much?" : "This food no longer exists."}</DialogDescription>
+        </DialogHeader>
+        {f && numbers && (
+          <>
+            {!f.hasEnergy && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-[12px] font-semibold text-warn">Open Food Facts has no calories for this product. Add them under My foods so the day counts correctly.</p>}
+            <AmountStepper foodId={item.id} unitId={unitId} amount={amount} units={f.units} name={f.name} commitDelay={150}
+              onChange={(u, a) => { setUnitId(u); setAmount(a); }} />
+            {target.kind === "plan" ? <Effect date={date} portions={[portion]} /> : <PortionNumbers numbers={numbers} />}
+            {target.kind === "plan" && <EatenSwitch eaten={eaten} setEaten={setEaten} />}
+            <div className="flex gap-2 pt-1">
+              <Button variant="ghost" size="lg" onClick={onClose}>Cancel</Button>
+              <Button size="lg" className="flex-1" disabled={amount <= 0} onClick={() => onAdd(portion, eaten)}>
+                <Check /> {target.kind === "pick" ? "Use this" : "Add"} · {fmt(numbers.kcal)} kcal
+              </Button>
+            </div>
+          </>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
