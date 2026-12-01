@@ -57,6 +57,7 @@ import dev.jandoant.fuel.data.healthconnect.HcAvailability
 import dev.jandoant.fuel.data.healthconnect.HealthConnectGateway
 import dev.jandoant.fuel.data.healthconnect.OriginReport
 import dev.jandoant.fuel.data.settings.UserSettings
+import dev.jandoant.fuel.data.sync.CloudSyncConfig
 import dev.jandoant.fuel.ui.components.Divider
 import dev.jandoant.fuel.ui.components.FilterChip
 import dev.jandoant.fuel.ui.components.FuelCard
@@ -96,8 +97,8 @@ class SettingsViewModel(val c: AppContainer, private val appContext: android.con
     val working = MutableStateFlow<String?>(null)
 
     val cloud = c.cloudSync.config.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-    fun saveCloud(url: String, id: String, secret: String) = viewModelScope.launch {
-        c.cloudSync.setCredentials(url, id, secret)
+    fun saveCloud(url: String, key: String) = viewModelScope.launch {
+        c.cloudSync.setCredentials(url, key)
         Jobs.cloudSyncNow(appContext)
         c.messages.show("Sync settings saved")
     }
@@ -404,18 +405,18 @@ private fun ExtraSlotCard(slots: List<MealSlot>, vm: SettingsViewModel) {
 }
 
 
-/** Sync with the Fuel Worker: address and this device's Cloudflare Access service token (decision #50). */
+/** Sync with the Fuel Worker: its address and the sync key, which must match the Worker's SYNC_KEY secret (decision #56). */
 @Composable
 private fun CloudSyncCard(vm: SettingsViewModel) {
     val cfg = vm.cloud.collectAsStateWithLifecycle().value ?: return
     var url by remember(cfg.baseUrl) { mutableStateOf(cfg.baseUrl) }
-    var id by remember(cfg.clientId) { mutableStateOf(cfg.clientId) }
-    var secret by remember(cfg.clientSecret) { mutableStateOf(cfg.clientSecret) }
+    var key by remember(cfg.key) { mutableStateOf(cfg.key) }
+    val context = LocalContext.current
     FuelCard {
         SectionTitle("Sync")
         Text(
             when {
-                !cfg.isConfigured -> "Off · add this device's service token to sync with your other devices"
+                !cfg.isConfigured -> "Off · add the sync key to sync with your other devices"
                 cfg.lastError != null -> "Sync failed: ${cfg.lastError}"
                 cfg.lastSyncAt != null -> "Synced " + Instant.ofEpochMilli(cfg.lastSyncAt!!).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("d MMM HH:mm", Locale.ENGLISH))
                 else -> "Waiting for first sync"
@@ -424,11 +425,24 @@ private fun CloudSyncCard(vm: SettingsViewModel) {
             modifier = Modifier.padding(top = 4.dp),
         )
         TextInput(url, { url = it }, "Server", Modifier.padding(top = 8.dp).fillMaxWidth(), keyboardType = KeyboardType.Uri)
-        TextInput(id, { id = it }, "Client ID", Modifier.padding(top = 8.dp).fillMaxWidth(), placeholder = "….access")
-        TextInput(secret, { secret = it }, "Client secret", Modifier.padding(top = 8.dp).fillMaxWidth())
+        TextInput(key, { key = it.trim() }, "Sync key", Modifier.padding(top = 8.dp).fillMaxWidth(), placeholder = "at least 32 characters")
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton("Save", { vm.saveCloud(url, id, secret) }, emphasized = !cfg.isConfigured)
+            SecondaryButton("Save", { vm.saveCloud(url, key) }, emphasized = !cfg.isConfigured)
+            if (key.isBlank()) SecondaryButton("Generate key", {
+                key = CloudSyncConfig.newKey()
+                copySecret(context, key)
+            })
+            if (key.isNotBlank()) SecondaryButton("Copy key", { copySecret(context, key) })
             if (cfg.isConfigured) SecondaryButton("Sync now", vm::cloudSyncNow)
         }
     }
+}
+
+/** Puts the sync key on the clipboard, flagged as sensitive so Android hides it in the clipboard preview. */
+private fun copySecret(context: android.content.Context, secret: String) {
+    val clip = android.content.ClipData.newPlainText("Fuel sync key", secret)
+    clip.description.extras = android.os.PersistableBundle().apply {
+        putBoolean(android.content.ClipDescription.EXTRA_IS_SENSITIVE, true)
+    }
+    context.getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(clip)
 }

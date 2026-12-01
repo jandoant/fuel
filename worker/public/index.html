@@ -1,4 +1,142 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fuel</title>
-<style>body{font:16px/1.5 system-ui,sans-serif;margin:3rem auto;max-width:32rem;padding:0 1rem;color:#1f2a1f;background:#f6f4ee}</style></head>
-<body><h1>Fuel</h1><p>The sync server is running. The web app arrives with milestone S4.</p></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Fuel sync setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #F6F3EE; --surface: #FFFFFF; --ink: #1E1B18; --muted: #776E65; --line: #EFE9E1; --input: #DED6CB;
+    --accent: #22A06B; --accent-text: #177A50; --accent-bg: #E6F5EC; --warn: #C2410C; --warn-bg: #FFEDE3;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 500 15px/1.5 Manrope, system-ui, sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { font-size: 26px; font-weight: 800; margin: 0 0 4px; }
+  h2 { font-size: 16px; font-weight: 700; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--surface); border-radius: 18px; padding: 18px; margin-bottom: 14px; }
+  .step { display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-bg); color: var(--accent-text);
+          font-weight: 800; font-size: 13px; align-items: center; justify-content: center; margin-right: 8px; }
+  p { margin: 6px 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  input { width: 100%; font: 600 14px/1.4 ui-monospace, Menlo, monospace; padding: 10px 12px; border: 1.5px solid var(--input);
+          border-radius: 12px; background: var(--surface); color: var(--ink); margin-top: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button { font: 700 14px Manrope, system-ui, sans-serif; border-radius: 999px; padding: 9px 16px; cursor: pointer;
+           border: 1.5px solid var(--input); background: var(--surface); color: var(--ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  ol { margin: 6px 0 0; padding-left: 20px; }
+  li { margin: 3px 0; }
+  code { font: 600 13px ui-monospace, Menlo, monospace; background: var(--bg); padding: 1px 6px; border-radius: 6px; }
+  .status { margin-top: 10px; padding: 8px 12px; border-radius: 12px; font-weight: 600; font-size: 14px; display: none; }
+  .status.ok { display: block; background: var(--accent-bg); color: var(--accent-text); }
+  .status.bad { display: block; background: var(--warn-bg); color: var(--warn); }
+  a { color: var(--accent-text); font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Fuel</h1>
+  <p class="lead">Sync setup. The web app for adding food and planning comes next; this page sets up the key it will use.</p>
+
+  <div class="card">
+    <h2>Server</h2>
+    <p id="server">Checking…</p>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">1</span>Make a sync key</h2>
+    <p class="muted">The key is made in this browser and never leaves it, except to your own Fuel server. Keep it private, like a password.</p>
+    <input id="key" autocomplete="off" spellcheck="false" placeholder="Tap Generate, or paste a key you already have">
+    <div class="row">
+      <button class="primary" id="gen">Generate key</button>
+      <button id="copy">Copy</button>
+    </div>
+    <div class="status" id="copied"></div>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">2</span>Put it into Cloudflare</h2>
+    <ol>
+      <li>Open the <a href="https://dash.cloudflare.com/?to=/:account/workers/services/view/fuel/production/settings" target="_blank" rel="noopener">fuel Worker settings</a> (Workers &amp; Pages → fuel → Settings).</li>
+      <li>Under <b>Variables and Secrets</b>, tap <b>Add</b>.</li>
+      <li>Type: <b>Secret</b>. Name: <code>SYNC_KEY</code>. Value: paste the key.</li>
+      <li>Tap <b>Deploy</b>.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">3</span>Save it here and check</h2>
+    <p class="muted">Saves the key in this browser so the web app can use it. Enter the same key later in the phone app under Settings → Sync.</p>
+    <div class="row">
+      <button class="primary" id="save">Save and check</button>
+      <button id="forget">Forget key on this browser</button>
+    </div>
+    <div class="status" id="result"></div>
+  </div>
+</main>
+<script>
+  const STORE = "fuel.syncKey";
+  const $ = (id) => document.getElementById(id);
+  const keyInput = $("key");
+  const show = (el, ok, text) => { el.className = "status " + (ok ? "ok" : "bad"); el.textContent = text; };
+  const load = () => { try { return localStorage.getItem(STORE) || ""; } catch { return ""; } };
+
+  keyInput.value = load();
+
+  async function refreshServer() {
+    try {
+      const h = await (await fetch("/health", { cache: "no-store" })).json();
+      $("server").textContent = h.keyConfigured
+        ? "Running. A sync key is set on the server."
+        : "Running, but no sync key is set yet. Do steps 1 and 2.";
+    } catch { $("server").textContent = "Can't reach the server right now."; }
+  }
+
+  $("gen").onclick = async () => {
+    if (keyInput.value && !confirmReplace()) return;
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    keyInput.value = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    await copyKey();
+  };
+  function confirmReplace() {
+    // Inline second tap instead of a browser dialog.
+    const btn = $("gen");
+    if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = "Generate key"; return true; }
+    btn.dataset.armed = "1"; btn.textContent = "Tap again to replace the key";
+    setTimeout(() => { delete btn.dataset.armed; btn.textContent = "Generate key"; }, 4000);
+    return false;
+  }
+  async function copyKey() {
+    const k = keyInput.value.trim();
+    if (!k) return;
+    try { await navigator.clipboard.writeText(k); show($("copied"), true, "Key copied."); }
+    catch { keyInput.select(); show($("copied"), false, "Couldn't copy automatically. The key is selected: copy it by hand."); }
+  }
+  $("copy").onclick = copyKey;
+
+  $("save").onclick = async () => {
+    const k = keyInput.value.trim();
+    if (k.length < 32) { show($("result"), false, "The key needs at least 32 characters."); return; }
+    try { localStorage.setItem(STORE, k); } catch {}
+    try {
+      const r = await fetch("/sync/check", { headers: { Authorization: "Bearer " + k }, cache: "no-store" });
+      if (r.ok) show($("result"), true, "Connected. The server accepts this key.");
+      else if (r.status === 401) show($("result"), false, "Saved, but the server doesn't accept it yet. Check step 2 (it can take a few seconds after Deploy).");
+      else show($("result"), false, "Saved, but the server answered " + r.status + ".");
+    } catch { show($("result"), false, "Saved, but the server can't be reached right now."); }
+    refreshServer();
+  };
+  $("forget").onclick = () => {
+    try { localStorage.removeItem(STORE); } catch {}
+    keyInput.value = ""; show($("result"), true, "Key removed from this browser.");
+  };
+
+  refreshServer();
+</script>
+</body>
+</html>

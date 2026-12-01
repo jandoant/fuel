@@ -6,7 +6,7 @@ Living plan with diagrams: [Fuel multi-device sync and web app plan](https://cla
 
 - **Clients:** Android phone, Android tablet (same app, Health Connect off), web app (Compose Multiplatform, wasmJs), Chrome extension on Open Food Facts product pages.
 - **Shared Kotlin:** `:core-model` (maths, Kotlin Multiplatform since S1), later `:core-data` (SQLDelight schema, repositories, sync client) and `:ui-shared` (Compose screens).
-- **Backend (Cloudflare free plan):** one Worker (sync API, check-in endpoint, OFF proxy, serves the web app as static assets), D1 as a generic row store, R2 for the nightly JSON backup, Cloudflare Access (one-time PIN by email in the browser, a service token per Android device). Free `*.workers.dev` address.
+- **Backend (Cloudflare free plan):** one Worker (sync API, check-in endpoint, OFF proxy, serves the web app as static assets), D1 as a generic row store, one long sync key (Worker secret `SYNC_KEY`) that every device sends (#56; Access and R2 dropped because they need a credit card). Backups stay on the phone (daily JSON). Free `*.workers.dev` address.
 - **All maths runs on the clients.** The server only stores rows.
 
 ## Rules
@@ -39,7 +39,7 @@ Endpoints: `POST /sync/push` (≤ 500 rows, one SQL statement), `GET /sync/pull?
 |---|---|---|
 | S1 | `:core-model` on Kotlin Multiplatform (JVM + wasmJs), kotlinx-datetime | all core-model tests green on the JVM and in wasm; app builds and runs unchanged |
 | S2 | Room → SQLDelight, UUID ids, sync columns, settings in the database; one-time migrator with a forced backup first | row counts and day totals match on Jan's real data |
-| S3 | Worker, D1, R2, Access; deploy from GitHub Actions; phone uploads history, then syncs every 15 min | a reinstall restores everything from the server |
+| S3 | Worker, D1, sync key (#56); deploy from GitHub Actions; phone uploads history, then syncs every 15 min | a reinstall restores everything from the server |
 | S4 | Web app v1 for input: Add food, Plan, tick eaten, Recipes, My foods | a meal logged on the desktop shows up in Health Connect |
 | S5 | Chrome extension (Manifest V3) on `*.openfoodfacts.org`: EAN from the address → My foods or log it after a confirm | a product added on the OFF site appears on the phone |
 | S6 | Screens move to `:ui-shared`; tablet two-pane layouts; Today, Body, Trends, Check-in on the web | phone, tablet and web show the same numbers |
