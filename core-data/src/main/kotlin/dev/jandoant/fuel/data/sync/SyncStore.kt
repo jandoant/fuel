@@ -62,7 +62,7 @@ class SyncStore(private val db: () -> SupportSQLiteDatabase) {
         val sql = db()
         sql.beginTransaction()
         try {
-            rows.forEach { sql.execSQL("UPDATE sync_meta SET dirty = 0 WHERE tbl = ? AND rowId = ? AND updatedAt = ?", arrayOf(it.tbl, it.id, it.updatedAt)) }
+            rows.forEach { sql.execSQL("UPDATE sync_meta SET dirty = 0 WHERE tbl = ? AND rowId = ? AND updatedAt = ?", arrayOf<Any?>(it.tbl, it.id, it.updatedAt)) }
             sql.setTransactionSuccessful()
         } finally {
             sql.endTransaction()
@@ -95,7 +95,7 @@ class SyncStore(private val db: () -> SupportSQLiteDatabase) {
                 }
                 sql.execSQL(
                     "INSERT OR REPLACE INTO sync_meta(tbl, rowId, updatedAt, updatedBy, deleted, dirty) VALUES (?, ?, ?, ?, ?, 0)",
-                    arrayOf(r.tbl, r.id, r.updatedAt, r.updatedBy, if (r.deleted) 1 else 0),
+                    arrayOf<Any?>(r.tbl, r.id, r.updatedAt, r.updatedBy, if (r.deleted) 1 else 0),
                 )
                 applied++
             }
