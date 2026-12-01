@@ -1,12 +1,15 @@
 package dev.jandoant.fuel.engine
 
+import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.FuzzySearch
 import dev.jandoant.fuel.core.domain.MealSlot
+import dev.jandoant.fuel.core.domain.OffRanking
 import dev.jandoant.fuel.core.domain.RecipeTag
 import dev.jandoant.fuel.core.domain.SlotForTime
 import dev.jandoant.fuel.core.model.ActivityLevel
 import dev.jandoant.fuel.core.model.Amounts
 import dev.jandoant.fuel.core.model.DaySummaries
+import dev.jandoant.fuel.core.model.FoodQuality
 import dev.jandoant.fuel.core.model.MacroNumbers
 import dev.jandoant.fuel.core.model.MicroReferences
 import dev.jandoant.fuel.core.model.MicroScope
@@ -35,6 +38,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import kotlin.math.roundToInt
 
 /**
  * The browser's engine: holds every synced row and answers the React app's questions with JSON. Queries are
@@ -128,19 +132,52 @@ class Engine {
             offDto(p)
         }
         "offSearch" -> {
-            val hits = (a["hits"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { o -> Off.parseProduct(o, db.settings.offCountry) } }
-            JsonArray(hits.map(::offDto))
+            // Ranked, deduplicated hits; incomplete ones separately so the UI can offer them on request (decision #61).
+            // A product the user already corrected is judged by their values and listed first.
+            val country = db.settings.offCountry
+            val hits = (a["hits"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { o -> Off.parseProduct(o, country) } }
+            val ranked = OffRanking.rank(hits) { p -> Off.facts(p, country, ownVersion(p.barcode)?.per100g ?: p.per100g) }
+            val (own, rest) = ranked.shown.partition { ownVersion(it.item.barcode) != null }
+            buildJsonObject {
+                put("items", JsonArray((own + rest).map(::rankedDto)))
+                put("hidden", JsonArray(ranked.hidden.map(::rankedDto)))
+            }
+        }
+        "foodCheck" -> {
+            // Live plausibility check for the food editor (decision #61).
+            val n = a.nutrients("per100")
+            buildJsonObject {
+                put("issues", JsonArray(FoodQuality.issues(n).map { JsonPrimitive(it.label) }))
+                put("macroKcal", FoodQuality.macroKcal(n)?.roundToInt())
+                put("complete", FoodQuality.isComplete(n))
+            }
         }
         "starting" -> starting(a)
         "lastRows" -> JsonPrimitive(db.rowCount)
         else -> throw IllegalArgumentException("Unknown query $name")
     }
 
-    private fun offDto(p: OffProduct) = buildJsonObject {
-        put("barcode", p.barcode); put("name", p.name); put("brand", p.brand); put("hasNutrition", p.hasNutrition)
-        put("per100", enc(NumbersDto.serializer(), Views.numbers(p.per100g.macros())))
+    private fun cachedFoodId(barcode: String): String? = db.live(Tables.FOOD).firstOrNull { it.data.str("barcode") == barcode }?.id
+
+    /** The user's own corrected copy of an Open Food Facts product, if they changed its values or units. */
+    private fun ownVersion(barcode: String): Food? = cachedFoodId(barcode)?.let { db.catalog[it] }?.takeIf { it.isEditedByYou }
+
+    private fun rankedDto(r: OffRanking.Ranked<OffProduct>) = offDto(r.item, r.merged)
+
+    private fun offDto(p: OffProduct, merged: Int = 0) = buildJsonObject {
+        val own = ownVersion(p.barcode)
+        val per100g = own?.per100g ?: p.per100g
+        put("barcode", p.barcode); put("name", own?.name ?: p.name); put("brand", own?.brand ?: p.brand)
+        put("hasNutrition", per100g.has(Nutrient.ENERGY))
+        put("per100", enc(NumbersDto.serializer(), Views.numbers(per100g.macros())))
         put("servingGrams", p.servingGrams); put("servingLabel", p.servingLabel)
-        put("cachedId", db.live(Tables.FOOD).firstOrNull { it.data.str("barcode") == p.barcode }?.id)
+        put("cachedId", cachedFoodId(p.barcode))
+        put("yours", own != null)
+        put("complete", FoodQuality.isComplete(per100g))
+        put("issues", JsonArray(FoodQuality.issues(per100g).map { JsonPrimitive(it.label) }))
+        put("macroKcal", FoodQuality.macroKcal(per100g)?.roundToInt())
+        put("merged", merged)
+        put("soldHere", OffRanking.countryTag(db.settings.offCountry)?.let { it in p.soldIn } ?: false)
     }
 
     fun day(date: LocalDate): DayDto {

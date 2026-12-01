@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ArrowLeft, Barcode, Check, Globe, Heart, Loader2, Mic, MicOff, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, Barcode, Check, ChevronDown, Globe, Heart, Loader2, Mic, MicOff, Plus, Search, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { engine } from "@/lib/engine";
@@ -11,6 +11,7 @@ import { useVoice } from "@/lib/voice";
 import type { Food, FoodDetail, ListItem, Numbers, OffItem, PortionDraft, Recipe, SettingsView, Slot, Summary, VoiceItem } from "@/lib/types";
 import { MACROS, MacroText, StatusChip } from "./fuel";
 import { AmountStepper } from "./entry";
+import { ValueIssues } from "./value-check";
 import type { AddTarget } from "./shell-context";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./ui/sheet";
 import { Button } from "./ui/button";
@@ -101,6 +102,9 @@ function AddFoodBody({ target, voice, onDone, onLeave, onSlot, Title, Descriptio
   const title = target.kind === "plan" ? `Add to ${slotName.toLowerCase()}` : target.kind === "entry" ? `Add to ${target.title}` : target.kind === "recipe" ? `Add to ${target.title}` : target.title;
   const subtitle = target.kind === "plan" ? relativeDay(date, today) : target.kind === "entry" ? "Only this planned copy changes" : target.kind === "recipe" ? "Recipe template" : "Pick a food";
 
+  /** Opens the food editor; the corrected values are kept as the user's own and the food shows up in My foods. */
+  const fixValues = (foodId: string) => { onLeave(); navigate(`/foods/${foodId}/edit`); };
+
   /** Commits one or more picked portions to the target. Returns true when it worked. */
   const commit = (parts: { food?: PortionDraft; recipe?: { recipeId: string; portions: PortionDraft[] } }[], eaten: boolean): boolean => {
     const errors: string[] = [];
@@ -155,10 +159,11 @@ function AddFoodBody({ target, voice, onDone, onLeave, onSlot, Title, Descriptio
         )}
         {quick && (
           <QuickAddDialog key={quick.id} item={quick} target={target} date={date} onClose={() => setQuick(null)}
+            onFix={() => { setQuick(null); fixValues(quick.id); }}
             onAdd={(p, eaten) => { if (commit([{ food: p }], eaten)) { setQuick(null); onDone(); } }} />
         )}
         {step.kind === "food" && (
-          <FoodPortion key={step.foodId} foodId={step.foodId} target={target} date={date}
+          <FoodPortion key={step.foodId} foodId={step.foodId} target={target} date={date} onFix={() => fixValues(step.foodId)}
             onAdd={(p, eaten) => commit([{ food: p }], eaten) && onDone()} />
         )}
         {step.kind === "recipe" && (
@@ -183,13 +188,14 @@ function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose, onQuic
   const [tab, setTab] = React.useState<string>("recent");
   const items = useQuery<ListItem[]>("foods", { tab, q, recipes: recipesAllowed, limit: 80 });
   const country = useQuery<SettingsView>("settings").settings.offCountry || "de";
-  const [off, setOff] = React.useState<{ q: string; items: OffItem[]; raw: Record<string, unknown>[] } | null>(null);
+  const [off, setOff] = React.useState<{ q: string; items: OffItem[]; hidden: OffItem[]; raw: Record<string, unknown>[] } | null>(null);
+  const [showHidden, setShowHidden] = React.useState(false);
   const [offBusy, setOffBusy] = React.useState(false);
   const [offError, setOffError] = React.useState<string | null>(null);
   const isBarcode = /^\d{8,14}$/.test(q.trim());
   const tabs = TABS.filter((t) => recipesAllowed || t.id !== "recipes");
 
-  React.useEffect(() => { setOff(null); setOffError(null); }, [q]);
+  React.useEffect(() => { setOff(null); setOffError(null); setShowHidden(false); }, [q]);
 
   const searchOff = async () => {
     setOffBusy(true); setOffError(null);
@@ -197,11 +203,11 @@ function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose, onQuic
       if (isBarcode) {
         const r = await offProduct(q.trim(), country);
         if (!r) setOffError("No product with this barcode on Open Food Facts. You can create it yourself.");
-        else setOff({ q, items: [r.item], raw: [r.raw] });
+        else setOff({ q, items: [r.item], hidden: [], raw: [r.raw] });
       } else {
         const r = await offSearch(q.trim(), country);
         setOff({ q, ...r });
-        if (!r.items.length) setOffError("Nothing found on Open Food Facts.");
+        if (!r.items.length && !r.hidden.length) setOffError("Nothing found on Open Food Facts.");
       }
     } catch (e) {
       setOffError(e instanceof Error ? `${e.message}. Check the connection.` : "Open Food Facts didn't answer.");
@@ -256,8 +262,25 @@ function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose, onQuic
               </Button>
             )}
             {offError && <p className="px-1 text-[12px] font-semibold text-warn">{offError}</p>}
-            {off && off.items.length > 0 && <div className="px-1 pt-1 text-[11px] font-extrabold uppercase tracking-wide text-subtle">Open Food Facts</div>}
+            {off && (off.items.length > 0 || off.hidden.length > 0) && (
+              <div className="flex items-baseline justify-between gap-2 px-1 pt-1">
+                <span className="text-[11px] font-extrabold uppercase tracking-wide text-subtle">Open Food Facts</span>
+                {!isBarcode && <span className="text-[10px] font-semibold text-subtle">Complete, plausible and local products first</span>}
+              </div>
+            )}
             {off?.items.map((it) => <OffRow key={it.barcode} it={it} onClick={() => pickOff(it)} />)}
+            {off && off.hidden.length > 0 && (
+              showHidden ? (
+                <>
+                  <div className="px-1 pt-2 text-[11px] font-extrabold uppercase tracking-wide text-subtle">Missing calories or macros</div>
+                  {off.hidden.map((it) => <OffRow key={it.barcode} it={it} onClick={() => pickOff(it)} />)}
+                </>
+              ) : (
+                <Button variant="ghost" size="sm" className="self-start text-muted" onClick={() => setShowHidden(true)}>
+                  <ChevronDown /> {off.hidden.length} {off.hidden.length === 1 ? "entry" : "entries"} without full values hidden
+                </Button>
+              )
+            )}
           </div>
         )}
       </div>
@@ -306,16 +329,21 @@ function ItemRow({ it, onClick, onQuickAdd }: { it: ListItem; onClick: () => voi
 }
 
 function OffRow({ it, onClick }: { it: OffItem; onClick: () => void }) {
+  const sub = [it.brand, it.servingLabel, it.yours ? null : it.cachedId ? "already in your foods" : null, it.merged > 0 ? `${it.merged + 1} entries merged` : null];
   return (
     <button onClick={onClick} className="flex w-full items-center gap-3 rounded-[14px] px-1.5 py-2.5 text-left hover:bg-bg">
       <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-bg text-muted"><Globe className="size-4" /></span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-bold">{it.name}</span>
-        <span className="block truncate text-[11px] font-semibold text-muted">{[it.brand, it.servingLabel, it.cachedId ? "already in your foods" : null].filter(Boolean).join(" · ")}</span>
+        <span className="flex items-center gap-1.5">
+          <span className="truncate text-[14px] font-bold">{it.name}</span>
+          {it.yours && <Badge variant="ok">YOUR VALUES</Badge>}
+          {it.issues.length > 0 && <Badge variant="warning" title={it.issues.join(" · ")}>CHECK VALUES</Badge>}
+        </span>
+        <span className="block truncate text-[11px] font-semibold text-muted">{sub.filter(Boolean).join(" · ")}</span>
       </span>
       <span className="flex shrink-0 flex-col items-end">
         {it.hasNutrition ? <span className="text-[13px] font-extrabold tnum">{fmt(it.per100.kcal)} kcal</span> : <Badge variant="warning">kcal missing</Badge>}
-        <span className="text-[10px] font-bold text-subtle">per 100 g</span>
+        {it.complete ? <MacroText n={it.per100} className="text-[10px]" /> : <span className="text-[10px] font-bold text-subtle">per 100 g</span>}
       </span>
     </button>
   );
@@ -335,7 +363,9 @@ function EatenSwitch({ eaten, setEaten }: { eaten: boolean; setEaten: (v: boolea
   );
 }
 
-function FoodPortion({ foodId, target, date, onAdd }: { foodId: string; target: AddTarget; date: string; onAdd: (p: PortionDraft, eaten: boolean) => void }) {
+function FoodPortion({ foodId, target, date, onAdd, onFix }: {
+  foodId: string; target: AddTarget; date: string; onAdd: (p: PortionDraft, eaten: boolean) => void; onFix: () => void;
+}) {
   const detail = useQuery<FoodDetail | null>("food", { id: foodId });
   const today = useStore((s) => s.today);
   const [unitId, setUnitId] = React.useState(detail?.food.defaultUnitId ?? "");
@@ -359,6 +389,7 @@ function FoodPortion({ foodId, target, date, onAdd }: { foodId: string; target: 
           </button>
         </div>
         {!f.hasEnergy && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-[12px] font-semibold text-warn">Open Food Facts has no calories for this product. Add them under My foods so the day counts correctly.</p>}
+        <ValueIssues issues={f.issues} kcal={f.hasEnergy ? f.per100.kcal : null} macroKcal={f.macroKcal} onFix={onFix} />
         <AmountStepper foodId={foodId} unitId={unitId} amount={amount} units={f.units} name={f.name} commitDelay={250}
           onChange={(u, a) => { setUnitId(u); setAmount(a); }} />
         <PortionNumbers numbers={numbers} />
@@ -390,8 +421,8 @@ function PortionNumbers({ numbers }: { numbers: Numbers }) {
  * Quick add from the list's plus button: type the amount and see straight away how the day's calories and macros
  * change. Nothing is logged until "Add" is pressed (the confirm step).
  */
-function QuickAddDialog({ item, target, date, onAdd, onClose }: {
-  item: ListItem; target: AddTarget; date: string; onAdd: (p: PortionDraft, eaten: boolean) => void; onClose: () => void;
+function QuickAddDialog({ item, target, date, onAdd, onClose, onFix }: {
+  item: ListItem; target: AddTarget; date: string; onAdd: (p: PortionDraft, eaten: boolean) => void; onClose: () => void; onFix: () => void;
 }) {
   const detail = useQuery<FoodDetail | null>("food", { id: item.id });
   const today = useStore((s) => s.today);
@@ -418,6 +449,7 @@ function QuickAddDialog({ item, target, date, onAdd, onClose }: {
         {f && numbers && (
           <>
             {!f.hasEnergy && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-[12px] font-semibold text-warn">Open Food Facts has no calories for this product. Add them under My foods so the day counts correctly.</p>}
+            <ValueIssues issues={f.issues} kcal={f.hasEnergy ? f.per100.kcal : null} macroKcal={f.macroKcal} onFix={onFix} />
             <AmountStepper foodId={item.id} unitId={unitId} amount={amount} units={f.units} name={f.name} commitDelay={150}
               onChange={(u, a) => { setUnitId(u); setAmount(a); }} />
             {target.kind === "plan" ? <Effect date={date} portions={[portion]} /> : <PortionNumbers numbers={numbers} />}

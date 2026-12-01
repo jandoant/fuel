@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.data.off
 
+import dev.jandoant.fuel.core.domain.OffRanking
 import dev.jandoant.fuel.core.model.Nutrient
 import dev.jandoant.fuel.core.model.Nutrients
 import io.ktor.client.HttpClient
@@ -38,6 +39,12 @@ data class OffProduct(
     val servingLabel: String?,
     /** Package size in grams (e.g. a 500 g tub). */
     val packageGrams: Double?,
+    /** Open Food Facts country tags where the product is sold ("en:germany"). */
+    val soldIn: List<String> = emptyList(),
+    /** The product has a name in the user's language. */
+    val localName: Boolean = false,
+    /** Number of different people who scanned it; null when unknown. */
+    val scans: Int? = null,
 ) {
     /** False when Open Food Facts has no energy value — such a product must not be shown as 0 kcal. */
     val hasNutrition: Boolean get() = per100g.has(dev.jandoant.fuel.core.model.Nutrient.ENERGY)
@@ -93,7 +100,7 @@ class OpenFoodFactsClient(
         if (resp.status == HttpStatusCode.OK) {
             val root = json.parseToJsonElement(resp.bodyAsText()).jsonObject
             val hits = root["hits"]?.jsonArray.orEmpty().mapNotNull { (it as? JsonObject)?.let { p -> parseProduct(p, country) } }
-            return OffResult.Ok(withNutrition(hits, country))
+            return OffResult.Ok(ranked(withNutrition(hits, country), country))
         }
         val legacy = http.get("$baseUrl/cgi/search.pl") {
             parameter("search_terms", query)
@@ -109,7 +116,7 @@ class OpenFoodFactsClient(
             return OffResult.Error("Open Food Facts search is unavailable right now (HTTP ${resp.status.value}). Barcode scanning still works.")
         }
         val root = json.parseToJsonElement(legacy.bodyAsText()).jsonObject
-        OffResult.Ok(root["products"]?.jsonArray.orEmpty().mapNotNull { (it as? JsonObject)?.let { p -> parseProduct(p, country) } })
+        OffResult.Ok(ranked(root["products"]?.jsonArray.orEmpty().mapNotNull { (it as? JsonObject)?.let { p -> parseProduct(p, country) } }, country))
     }
 
     /**
@@ -121,6 +128,18 @@ class OpenFoodFactsClient(
         val missing = hits.withIndex().filter { !it.value.hasNutrition }.take(ENRICH_LIMIT)
         val full = missing.map { (i, p) -> async { i to (product(p.barcode, country) as? OffResult.Ok)?.value } }.awaitAll().toMap()
         hits.mapIndexed { i, p -> full[i]?.takeIf { it.hasNutrition } ?: p }
+    }
+
+    /**
+     * Same ordering as the web app (decision #61): duplicates merged, plausible and local products first. Hits
+     * without energy or macros go to the end instead of being hidden, until the phone UI offers to show them.
+     */
+    private fun ranked(hits: List<OffProduct>, country: String): List<OffProduct> {
+        val tag = OffRanking.countryTag(country)
+        val r = OffRanking.rank(hits) { p ->
+            OffRanking.Facts(p.barcode, p.name, p.brand, p.per100g, tag != null && tag in p.soldIn, p.localName, p.scans)
+        }
+        return (r.shown + r.hidden).map { it.item }
     }
 
     private inline fun <T> runCatchingOff(block: () -> OffResult<T>): OffResult<T> = try {
@@ -139,7 +158,7 @@ class OpenFoodFactsClient(
         const val USER_AGENT = "Fuel/1.0 (personal Android app, non-commercial)"
 
         const val FIELDS = "code,product_name,product_name_de,product_name_en,generic_name,brands,nutriments," +
-            "serving_size,serving_quantity,product_quantity,quantity"
+            "serving_size,serving_quantity,product_quantity,quantity,countries_tags,unique_scans_n"
 
         val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
@@ -198,6 +217,9 @@ class OpenFoodFactsClient(
                 servingGrams = p.num("serving_quantity")?.takeIf { it > 0 },
                 servingLabel = p.str("serving_size"),
                 packageGrams = p.num("product_quantity")?.takeIf { it > 0 },
+                soldIn = (p["countries_tags"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content },
+                localName = p.str("product_name_$country") != null,
+                scans = p.num("unique_scans_n")?.toInt(),
             )
         }
 

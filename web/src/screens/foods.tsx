@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ValueIssues } from "@/components/value-check";
 
 /* My foods (PRD §7.12), food detail with serving units, and the food editor (new product or own values). */
 
@@ -84,6 +85,7 @@ export function FoodDetailScreen({ id }: { id: string }) {
           <Button variant="outline" size="sm" onClick={() => navigate(`/foods/${id}/edit`)}><Pencil /> Edit values</Button>
         </>} />
       {f.missing.length > 0 && <p className="rounded-[12px] bg-warn-bg px-3 py-2 text-[12px] font-semibold text-warn">{f.missing.join(", ")} missing — fill in under “Edit values”.</p>}
+      <ValueIssues issues={f.issues} kcal={f.hasEnergy ? f.per100.kcal : null} macroKcal={f.macroKcal} onFix={() => navigate(`/foods/${id}/edit`)} />
       <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start">
         <Card>
           <div className={cn("grid gap-y-0 text-[13px]", twoCols ? "grid-cols-[minmax(0,1fr)_80px_96px]" : "grid-cols-[minmax(0,1fr)_96px]")}>
@@ -190,6 +192,8 @@ export function FoodEditor({ id }: { id?: string }) {
   const [more, setMore] = React.useState(editing && NUTRIENTS.some((n) => !n.main && d?.values[n.key] != null));
   const isOff = d?.food.source === "OPEN_FOOD_FACTS";
   const per100 = Object.fromEntries(Object.entries(vals).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, Number(v.replace(",", "."))]).filter(([, v]) => Number.isFinite(v)));
+  // Live check of what is typed (decision #61); the maths runs in the engine.
+  const check = useQuery<{ issues: string[]; macroKcal: number | null; complete: boolean }>("foodCheck", { per100 });
   const save = () => {
     if (editing) {
       if (!mutate("updateFood", { foodId: id, name, brand: brand || null, per100 }, "Saved").error) back(`/foods/${id}`);
@@ -224,6 +228,16 @@ export function FoodEditor({ id }: { id?: string }) {
             ))}
           </div>
           {!more && <Button variant="link" size="sm" className="mt-1 px-0" onClick={() => setMore(true)}>Add vitamins and minerals</Button>}
+          {check.issues.length > 0 && (
+            <div className="mt-3 flex flex-col gap-2">
+              <ValueIssues issues={check.issues} kcal={per100.ENERGY ?? null} macroKcal={check.macroKcal} />
+              {check.macroKcal != null && per100.ENERGY != null && check.issues.some((i) => i.startsWith("Calories")) && (
+                <Button variant="outline" size="sm" className="self-start" onClick={() => setVals({ ...vals, ENERGY: String(check.macroKcal) })}>
+                  Use {fmt(check.macroKcal)} kcal from the macros
+                </Button>
+              )}
+            </div>
+          )}
         </div>
         {!editing && (
           <div>
