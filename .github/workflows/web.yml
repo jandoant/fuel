@@ -21,6 +21,6 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v5
       - name: Tests and production build
-        run: ./gradlew --stacktrace :web:wasmJsNodeTest :web:wasmJsBrowserDistribution
+        run: ./gradlew --stacktrace :web:wasmJsBrowserTest :web:wasmJsBrowserDistribution
       - name: Size of the build
         run: du -ah web/build/dist/wasmJs/productionExecutable | sort -h | tail -15

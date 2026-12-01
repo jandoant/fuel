@@ -16,9 +16,9 @@ kotlin {
         outputModuleName.set("fuel-web")
         browser {
             commonWebpackConfig { outputFileName = "fuel-web.js" }
-            testTask { enabled = false }
+            // Tests run in headless Chrome: Compose's Skia runtime needs a browser, not Node.
+            testTask { useKarma { useChromeHeadless() } }
         }
-        nodejs()
         binaries.executable()
     }
 
