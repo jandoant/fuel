@@ -1,15 +1,14 @@
-import * as React from "react";
 import { AlertTriangle } from "lucide-react";
 import { useQuery, useStore } from "@/lib/store";
 import { href, navigate } from "@/lib/router";
 import { fmt, fmt1, longDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Day, Energy, Slot } from "@/lib/types";
-import { CalorieBar, Card, Legend, MacroRings, Page, ScreenHeader, toneText } from "@/components/fuel";
+import { CalorieBar, Legend, MacroRings, Page, ScreenHeader, toneText } from "@/components/fuel";
 import { MealTimeline } from "@/components/entry";
 import { MicrosSection } from "@/components/micros";
 import { Button } from "@/components/ui/button";
-import { StickySummary, useScrolledPast } from "@/components/sticky-summary";
+import { CollapsingOverview } from "@/components/sticky-summary";
 
 /* Today (PRD §7.1, Main.dc.html). Always today, no day switching. Numbers on top, the plan below (stacked at every width). */
 
@@ -59,7 +58,6 @@ export function Today() {
   const slots = useQuery<Slot[]>("slots");
   const energy = useQuery<Energy>("energy");
   const empty = day.sections.every((s) => s.entries.length === 0);
-  const [overviewRef, past] = useScrolledPast<HTMLDivElement>();
   return (
     <Page wide>
       <ScreenHeader
@@ -73,29 +71,24 @@ export function Today() {
           </a>
         }
       />
-      <StickySummary summary={day.summary} show={past} label="Today's calories and macros" />
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-4">
-          <Card ref={overviewRef as React.Ref<HTMLElement>} className="flex flex-col gap-5">
-            <CaloriesBlock day={day} onClick={() => navigate("/energy")} />
-            {energy.rate?.fastLossWarning && (
-              <p className="rounded-[12px] bg-danger-bg px-3 py-2 text-[12px] font-semibold text-danger">
-                You are losing more than 1 % of your weight per week — consider eating a bit more.
-              </p>
-            )}
-            <MacrosBlock day={day} />
-          </Card>
-          <MicrosSection micros={day.micros} framed title="Micronutrients today" />
+      <CollapsingOverview summary={day.summary} label="Today's calories and macros" className="flex flex-col gap-5">
+        <CaloriesBlock day={day} onClick={() => navigate("/energy")} />
+        {energy.rate?.fastLossWarning && (
+          <p className="rounded-[12px] bg-danger-bg px-3 py-2 text-[12px] font-semibold text-danger">
+            You are losing more than 1 % of your weight per week — consider eating a bit more.
+          </p>
+        )}
+        <MacrosBlock day={day} />
+      </CollapsingOverview>
+      <MicrosSection micros={day.micros} framed title="Micronutrients today" />
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-[17px] font-extrabold">Today's plan</h2>
+          <Button variant="link" size="sm" onClick={() => navigate(`/plan?date=${today}`)}>Edit plan</Button>
         </div>
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-[17px] font-extrabold">Today's plan</h2>
-            <Button variant="link" size="sm" onClick={() => navigate(`/plan?date=${today}`)}>Edit plan</Button>
-          </div>
-          {empty && <p className="text-[13px] font-semibold text-muted">Nothing planned yet. Add what you'll eat, or copy a day from the calendar.</p>}
-          <MealTimeline sections={day.sections} date={today} today={today} slots={slots} />
-        </section>
-      </div>
+        {empty && <p className="text-[13px] font-semibold text-muted">Nothing planned yet. Add what you'll eat, or copy a day from the calendar.</p>}
+        <MealTimeline sections={day.sections} date={today} today={today} slots={slots} />
+      </section>
     </Page>
   );
 }
