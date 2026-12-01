@@ -161,6 +161,42 @@ await page.waitForTimeout(300);
 await shot(page, "voice-review");
 await page.close();
 
+// Open Food Facts search (decision #61), with canned answers: complete, plausible, local products first; duplicates
+// merged; hits without macros hidden behind a button; implausible values flagged with a way to fix them.
+const offPage = await open(1280, 900);
+const hit = (code, name, brand, n, countries = []) => ({
+  code, product_name: name, brands: [brand], countries_tags: countries, unique_scans_n: 5,
+  nutriments: { "energy-kcal_100g": n[0], proteins_100g: n[1], fat_100g: n[2], carbohydrates_100g: n[3] },
+});
+await offPage.route("https://search.openfoodfacts.org/**", (r) => r.fulfill({ json: { hits: [
+  hit("4000000000011", "Protein Pudding", "Wrongco", [263, 11, 0.2, 4]),
+  { code: "4000000000012", product_name: "Protein Pudding", brands: ["Nomacros"], nutriments: { "energy-kcal_100g": 70 } },
+  hit("4000000000013", "Protein Pudding Vanille", "Ehrmann", [73, 10, 1.4, 4.9], ["en:germany"]),
+  hit("04000000000013", "Protein Pudding Vanille", "Ehrmann", [73, 10, 1.4, 4.9]),
+  hit("4000000000014", "Protein pudding", "Faraway", [80, 10, 1.5, 6.5], ["en:iceland"]),
+] } }));
+await offPage.route("https://world.openfoodfacts.org/**", (r) => r.fulfill({ json: { status: 0 } }));
+await offPage.getByRole("button", { name: "Add to lunch" }).click();
+await offPage.getByRole("textbox", { name: "Search" }).fill("protein pudding");
+await offPage.getByRole("button", { name: /Search Open Food Facts/ }).click();
+await offPage.getByText("Ehrmann").first().waitFor({ timeout: 5000 });
+const offRows = await offPage.locator("button:has(svg.lucide-globe)").allTextContents();
+if (!/Ehrmann/.test(offRows[0] ?? "") || !/Wrongco/.test(offRows[offRows.length - 1] ?? "") || offRows.length !== 3) errors.push(`off ranking: ${JSON.stringify(offRows)}`);
+if (!/CHECK VALUES/.test(offRows[offRows.length - 1] ?? "")) errors.push("off: implausible hit not flagged");
+await offPage.getByRole("button", { name: /1 entry without full values hidden/ }).click();
+await offPage.getByText("Missing calories or macros").waitFor();
+await shot(offPage, "off-search");
+await offPage.getByRole("button", { name: /Wrongco/ }).click();
+await offPage.getByRole("button", { name: "Fix values" }).waitFor();
+await shot(offPage, "off-check-values");
+await offPage.getByRole("button", { name: "Fix values" }).click();
+await offPage.getByRole("button", { name: /Use \d+ kcal from the macros/ }).click();
+await shot(offPage, "off-fix-values");
+await offPage.getByRole("button", { name: "Save" }).click();
+await offPage.waitForTimeout(1500);
+if (!pushed.some((r) => r.tbl === "food" && JSON.parse(r.data).overridesJson?.includes("ENERGY"))) errors.push("off: corrected value not saved as override");
+await offPage.close();
+
 // Phone: no split screen, "Add food" opens the bottom sheet.
 const phone = await open(400, 860);
 await phone.getByRole("button", { name: "Add food", exact: true }).click();

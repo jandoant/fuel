@@ -3,18 +3,21 @@ import type { OffItem } from "./types";
 
 /*
  * Open Food Facts from the browser (PRD §4.3). The JSON is fetched here and parsed by the engine with the phone's
- * rules. Search uses search-a-licious first, then the legacy endpoint; hits without energy are completed from the
- * product API (at most 10), and products that still lack energy are flagged, never shown as 0 kcal.
+ * rules. Search uses search-a-licious first, then the legacy endpoint; hits without energy or macros are completed
+ * from the product API (at most 10). The engine ranks the hits (decision #61): duplicates merged, plausible values,
+ * products sold in the user's country and the user's own corrections first; hits still missing energy or a macro
+ * come back separately in `hidden`, never shown as 0 kcal.
  * Browsers don't let pages set a User-Agent; OFF asks apps to identify themselves, so the app name goes in a query
  * parameter instead (no personal data).
  */
 
-export const FIELDS = "code,product_name,product_name_de,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity,product_quantity,quantity";
+export const FIELDS = "code,product_name,product_name_de,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity,product_quantity,quantity,countries_tags,unique_scans_n";
 const APP = "app_name=Fuel-web&app_version=1.0";
 
 let searchTimes: number[] = [];
 
-export interface OffSearch { items: OffItem[]; raw: Record<string, unknown>[] }
+export interface OffSearch { items: OffItem[]; hidden: OffItem[]; raw: Record<string, unknown>[] }
+interface Ranked { items: OffItem[]; hidden: OffItem[] }
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, { headers: { Accept: "application/json" } });
@@ -42,12 +45,11 @@ export async function offSearch(q: string, country = "de"): Promise<OffSearch> {
     const j = (await getJson(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=20&fields=${FIELDS}&lc=${country}&cc=${country}&${APP}`)) as { products?: Record<string, unknown>[] };
     raw = j.products ?? [];
   }
-  let items = engine.query<OffItem[]>("offSearch", { hits: raw });
-  const codes = items.map((i) => i.barcode);
-  const rawByCode = new Map(raw.map((r) => [String(r.code), r]));
-  const missing = items.filter((i) => !i.hasNutrition).slice(0, 10);
+  const first = engine.query<Ranked>("offSearch", { hits: raw });
+  const missing = first.hidden.slice(0, 10);
   const full = await Promise.all(missing.map((i) => offProduct(i.barcode, country).catch(() => null)));
-  full.forEach((f) => { if (f?.item.hasNutrition) rawByCode.set(f.item.barcode, f.raw); });
-  items = items.map((i) => full.find((f) => f?.item.barcode === i.barcode && f.item.hasNutrition)?.item ?? i);
-  return { items, raw: codes.map((c) => rawByCode.get(c)!).filter(Boolean) };
+  const better = new Map(full.filter((f) => f?.item.complete).map((f) => [f!.item.barcode, f!.raw]));
+  if (better.size) raw = raw.map((r) => better.get(String(r.code)) ?? r);
+  const ranked = better.size ? engine.query<Ranked>("offSearch", { hits: raw }) : first;
+  return { ...ranked, raw };
 }

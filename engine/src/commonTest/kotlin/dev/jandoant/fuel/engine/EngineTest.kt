@@ -144,4 +144,45 @@ class EngineTest {
         assertEquals(35, e.db.settings.fiberMinG)
         assertEquals(-1.0, e.db.settings.goalHighPct)
     }
+
+    private fun offHit(code: String, name: String, brand: String, kcal: Number?, p: Number?, f: Number?, c: Number?, countries: List<String> = emptyList()) =
+        buildJsonObject {
+            put("code", code); put("product_name", name); put("brands", brand)
+            put("countries_tags", JsonArray(countries.map(::JsonPrimitive)))
+            put("nutriments", buildJsonObject {
+                kcal?.let { put("energy-kcal_100g", it) }; p?.let { put("proteins_100g", it) }
+                f?.let { put("fat_100g", it) }; c?.let { put("carbohydrates_100g", it) }
+            })
+        }
+
+    @Test
+    fun openFoodFactsSearchIsRankedDedupedAndPrefersYourCorrection() {
+        val e = engine()
+        val hits = JsonArray(listOf(
+            offHit("4000000000001", "Skyr natur", "Wrongco", 263, 11, 0.2, 4),          // kcal don't match the macros
+            offHit("4000000000002", "Skyr", "Nomacros", 63, null, null, null),            // incomplete → hidden
+            offHit("4000000000003", "Skyr natur", "Arla", 63, 11, 0.2, 4, listOf("en:germany")),
+            offHit("04000000000003", "Skyr Natur", "Arla", 63, 11, 0.2, 4),               // same barcode → merged
+            offHit("4000000000004", "Skyr plain", "Faraway", 63, 11, 0.2, 4, listOf("en:iceland")),
+        ))
+        val r = e.query("offSearch", args("hits" to hits)).jsonObject
+        val items = r["items"]!!.jsonArray.map { it.jsonObject }
+        assertEquals(listOf("Arla", "Faraway", "Wrongco"), items.map { it["brand"]!!.jsonPrimitive.content })
+        assertEquals(1, items[0]["merged"]!!.jsonPrimitive.int)
+        assertEquals("Calories don't match the macros", items[2]["issues"]!!.jsonArray.single().jsonPrimitive.content)
+        assertEquals(listOf("Nomacros"), r["hidden"]!!.jsonArray.map { it.jsonObject["brand"]!!.jsonPrimitive.content })
+
+        // Save the wrong one and correct its kcal: it becomes "yours", comes first and shows the corrected value.
+        val id = e.write(e.mutate("storeOff", args("product" to hits[0]), clock)).id!!
+        e.write(e.mutate("updateFood", args("foodId" to id, "name" to "Skyr natur", "per100" to buildJsonObject {
+            put("ENERGY", 63); put("PROTEIN", 11); put("FAT", 0.2); put("CARBS", 4)
+        }), clock))
+        val again = e.query("offSearch", args("hits" to hits)).jsonObject["items"]!!.jsonArray.map { it.jsonObject }
+        assertEquals("Wrongco", again[0]["brand"]!!.jsonPrimitive.content)
+        assertEquals(true, again[0]["yours"]!!.jsonPrimitive.content.toBoolean())
+        assertEquals(63, again[0]["per100"]!!.jsonObject["kcal"]!!.jsonPrimitive.int)
+        assertEquals(0, again[0]["issues"]!!.jsonArray.size)
+        val food = e.query("food", args("id" to id)).jsonObject["food"]!!.jsonObject
+        assertEquals(0, food["issues"]!!.jsonArray.size)
+    }
 }

@@ -39,6 +39,7 @@ export interface Food {
   id: string; name: string; brand: string | null; displayName: string; barcode: string | null; source: "OPEN_FOOD_FACTS" | "CUSTOM";
   sourceLabel: string; favourite: boolean; hidden: boolean; editedByYou: boolean; createdByYou: boolean; hasEnergy: boolean;
   missing: string[]; per100: Numbers; defaultUnitId: string; defaultAmount: number; defaultLabel: string; defaultNumbers: Numbers; units: Unit[];
+  issues: string[]; macroKcal: number | null;
 }
 export interface NutrientRow { key: string; label: string; unit: string; per100: number | null; perServing: number | null; overridden: boolean; indent: boolean }
 export interface FoodDetail {
@@ -123,7 +124,20 @@ export interface Starting {
   formulaAverage?: number; suggested?: number; suggestedSd?: number; activityFactor?: number;
   ownKcal: number | null; ownSd: number | null; ownFrom: string | null; ownTo: string | null; weightKg?: number; age?: number; error?: string;
 }
-export interface OffItem { barcode: string; name: string; brand: string | null; hasNutrition: boolean; per100: Numbers; servingGrams: number | null; servingLabel: string | null; cachedId: string | null }
+export interface OffItem {
+  barcode: string; name: string; brand: string | null; hasNutrition: boolean; per100: Numbers; servingGrams: number | null; servingLabel: string | null; cachedId: string | null;
+  /** The user's own corrected copy of this product exists (its values are shown). */
+  yours: boolean;
+  /** Energy, protein, fat and carbs are all known. */
+  complete: boolean;
+  /** Values that can't be right ("Calories don't match the macros"); empty when they look fine. */
+  issues: string[];
+  /** Energy computed from the macros (4·P + 4·C + 9·F + 2·fibre). */
+  macroKcal: number | null;
+  /** Duplicate hits merged into this one. */
+  merged: number;
+  soldHere: boolean;
+}
 export interface VoiceItem {
   query: string; amount: number | null; unit: string | null; candidates: Food[]; foodId: string | null; unitId: string | null;
   resolvedAmount: number | null; note: string | null;

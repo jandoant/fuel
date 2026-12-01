@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.engine
 
+import dev.jandoant.fuel.core.domain.OffRanking
 import dev.jandoant.fuel.core.model.Nutrient
 import dev.jandoant.fuel.core.model.Nutrients
 import kotlinx.serialization.json.JsonArray
@@ -18,6 +19,12 @@ data class OffProduct(
     val servingGrams: Double?,
     val servingLabel: String?,
     val packageGrams: Double?,
+    /** Open Food Facts country tags where the product is sold ("en:germany"). */
+    val soldIn: List<String> = emptyList(),
+    /** The product has a name in the user's language (not only a fallback name). */
+    val localName: Boolean = false,
+    /** Number of different people who scanned it; null when unknown. */
+    val scans: Int? = null,
 ) {
     val hasNutrition: Boolean get() = per100g.has(Nutrient.ENERGY)
 }
@@ -28,7 +35,7 @@ data class OffProduct(
  */
 object Off {
     const val FIELDS = "code,product_name,product_name_de,product_name_en,generic_name,brands,nutriments," +
-        "serving_size,serving_quantity,product_quantity,quantity"
+        "serving_size,serving_quantity,product_quantity,quantity,countries_tags,unique_scans_n"
 
     fun kjToKcal(kj: Double): Double = kj / 4.184
 
@@ -77,8 +84,17 @@ object Off {
             servingGrams = p.num("serving_quantity")?.takeIf { it > 0 },
             servingLabel = p.s("serving_size"),
             packageGrams = p.num("product_quantity")?.takeIf { it > 0 },
+            soldIn = (p["countries_tags"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content },
+            localName = p.s("product_name_$country") != null,
+            scans = p.num("unique_scans_n")?.toInt(),
         )
     }
+
+    /** Ranking facts for a hit; [per100g] may be the user's corrected values of the same product. */
+    fun facts(p: OffProduct, country: String, per100g: Nutrients = p.per100g) = OffRanking.Facts(
+        p.barcode, p.name, p.brand, per100g, soldHere = OffRanking.countryTag(country)?.let { it in p.soldIn } ?: false,
+        localName = p.localName, scans = p.scans,
+    )
 
     private fun JsonObject.s(k: String): String? = (this[k] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() && it != "null" }
     private fun JsonObject.num(k: String): Double? = (this[k] as? JsonElement)?.let { e ->

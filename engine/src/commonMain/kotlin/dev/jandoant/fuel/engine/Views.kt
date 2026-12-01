@@ -10,6 +10,7 @@ import dev.jandoant.fuel.core.model.CalorieLine
 import dev.jandoant.fuel.core.model.CalorieZone
 import dev.jandoant.fuel.core.model.DaySummary
 import dev.jandoant.fuel.core.model.DisplayZone
+import dev.jandoant.fuel.core.model.FoodQuality
 import dev.jandoant.fuel.core.model.GramRange
 import dev.jandoant.fuel.core.model.MacroNumbers
 import dev.jandoant.fuel.core.model.MacroTargets
@@ -132,6 +133,10 @@ data class FoodDto(
     val createdByYou: Boolean, val hasEnergy: Boolean, val missing: List<String>, val per100: NumbersDto,
     val defaultUnitId: String, val defaultAmount: Double, val defaultLabel: String, val defaultNumbers: NumbersDto,
     val units: List<UnitDto>,
+    /** Values that can't be right (FoodQuality, decision #61), as labels; empty when they look fine. */
+    val issues: List<String> = emptyList(),
+    /** Energy computed from the macros, for the "doesn't add up" hint; null while a macro is missing. */
+    val macroKcal: Int? = null,
 )
 
 @Serializable data class NutrientRowDto(val key: String, val label: String, val unit: String, val per100: Double?, val perServing: Double?, val overridden: Boolean, val indent: Boolean)
@@ -228,7 +233,8 @@ object Views {
         return FoodDto(
             f.id, f.name, f.brand, f.displayName, f.barcode, f.source.name, f.source.label, f.favourite, hidden, f.isEditedByYou,
             f.createdByYou, f.hasEnergy, f.missing.map { it.label }, numbers(f.per100g.macros()), unit.id, amount, p.label,
-            numbers(p.numbers), f.units.map(::unit),
+            numbers(p.numbers), f.units.map(::unit), FoodQuality.issues(f.per100g).map { it.label },
+            FoodQuality.macroKcal(f.per100g)?.roundToInt(),
         )
     }
 
