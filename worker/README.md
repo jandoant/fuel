@@ -1,11 +1,12 @@
 # Fuel Worker (sync backend)
 
-Milestone S3 of `docs/multi-device-plan.md`, decisions #45–#56. One Cloudflare Worker on the free plan:
+Milestone S3 of `docs/multi-device-plan.md`, decisions #45–#58. One Cloudflare Worker on the free plan:
 
 | Path | What |
 |---|---|
 | `POST /sync/push` | up to 500 rows `{tbl, id, updatedAt, updatedBy, deleted, data}`; newest stamp wins |
 | `GET /sync/pull?since=<seq>` | rows changed after `seq`, 1,000 per page (`next`, `more`) |
+| `POST /sync/reset` | deletes every row; body `{"confirm":"delete everything"}` (decision #58) |
 | `GET /sync/check` | `{ok: true}` when the key is right |
 | `GET /health` | liveness, and `keyConfigured` once `SYNC_KEY` is set |
 | everything else | static files from `public/` (the web app from S4) |

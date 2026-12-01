@@ -62,7 +62,7 @@ export async function push(db: D1Database, rows: SyncRow[]): Promise<{ maxSeq: n
     await db.prepare(
       `INSERT INTO row (tbl, id, updated_at, updated_by, deleted, seq, data)
        SELECT j.value ->> 'tbl', j.value ->> 'id', j.value ->> 'updatedAt', j.value ->> 'updatedBy',
-              j.value ->> 'deleted', (SELECT COALESCE(MAX(seq), 0) FROM row) + j.key + 1, j.value ->> 'data'
+              j.value ->> 'deleted', ${SEQ_BASE} + j.key + 1, j.value ->> 'data'
        FROM json_each(?1) AS j WHERE true
        ON CONFLICT (tbl, id) DO UPDATE SET
          updated_at = excluded.updated_at, updated_by = excluded.updated_by, deleted = excluded.deleted,
@@ -75,9 +75,28 @@ export async function push(db: D1Database, rows: SyncRow[]): Promise<{ maxSeq: n
   return { maxSeq: await maxSeq(db) };
 }
 
+/** Highest sequence number handed out so far, also across a reset (the counter keeps the floor). */
+const SEQ_BASE = "MAX((SELECT COALESCE(MAX(seq), 0) FROM row), COALESCE((SELECT floor FROM counter WHERE id = 1), 0))";
+
 export async function maxSeq(db: D1Database): Promise<number> {
-  const r = await db.prepare("SELECT COALESCE(MAX(seq), 0) AS s FROM row").first<{ s: number }>();
+  const r = await db.prepare(`SELECT ${SEQ_BASE} AS s`).first<{ s: number }>();
   return r?.s ?? 0;
+}
+
+/** The confirmation text a reset request must carry. */
+export const RESET_CONFIRMATION = "delete everything";
+
+/**
+ * Deletes every row ("Delete all server data", decision #58). Sequence numbers keep growing, so clients that pull
+ * afterwards get every new row. Meant for before the phone's first sync: devices keep what they already hold.
+ */
+export async function reset(db: D1Database): Promise<{ deleted: number; maxSeq: number }> {
+  const count = await db.prepare("SELECT COUNT(*) AS n FROM row").first<{ n: number }>();
+  await db.batch([
+    db.prepare(`UPDATE counter SET floor = ${SEQ_BASE} WHERE id = 1`),
+    db.prepare("DELETE FROM row"),
+  ]);
+  return { deleted: count?.n ?? 0, maxSeq: await maxSeq(db) };
 }
 
 /** Rows changed after [since], oldest change first. `next` is the cursor for the following call. */

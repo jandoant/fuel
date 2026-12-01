@@ -45,6 +45,15 @@ class SyncApi(private val baseUrl: String, private val key: () -> String) {
             setBody(WireJson.encodeToString(PushRequest.serializer(), PushRequest(rows)))
         }.checked())
 
+    /** Deletes every row on the server (decision #58). */
+    suspend fun reset() {
+        client.post("$baseUrl/sync/reset") {
+            auth()
+            contentType(ContentType.Application.Json)
+            setBody("""{"confirm":"delete everything"}""")
+        }.checked()
+    }
+
     private fun io.ktor.client.request.HttpRequestBuilder.auth() = header("Authorization", "Bearer ${key()}")
 
     private suspend fun HttpResponse.checked(): String {
@@ -133,6 +142,19 @@ class AppState(private val scope: CoroutineScope, origin: String = currentOrigin
             progress(done, rows.size)
         }
         pullAll()
+    }
+
+    /**
+     * "Delete all server data": empties the server and this browser's copy, including changes not uploaded yet.
+     * Meant for before the phone's first sync, so the phone's data becomes the truth.
+     */
+    suspend fun resetServer() = mutex.withLock {
+        api.reset()
+        pending = emptyMap()
+        savePending()
+        db = Db()
+        cursor = 0
+        lastStamp = 0
     }
 
     private suspend fun syncOnce() = mutex.withLock {
