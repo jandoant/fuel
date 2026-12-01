@@ -253,7 +253,7 @@ class HealthConnectGateway(
         client.insertRecords(listOf(record))
     }
 
-    suspend fun deleteEaten(entryId: Long) {
+    suspend fun deleteEaten(entryId: String) {
         if (!grantedPermissions().contains(WRITE_NUTRITION)) return
         client.deleteRecords(NutritionRecord::class, recordIdsList = emptyList(), clientRecordIdsList = listOf(clientId(entryId)))
     }
@@ -279,7 +279,16 @@ class HealthConnectGateway(
     companion object {
         const val TAG = "FuelHealthConnect"
         const val GARMIN_PACKAGE = "com.garmin.android.apps.connectmobile"
-        fun clientId(entryId: Long) = "fuel-entry-$entryId"
+        /**
+         * clientRecordId of an entry's NutritionRecord. Entries from before S2 keep their old number
+         * (`fuel-entry-12`), so their records are updated instead of written a second time.
+         */
+        fun clientId(entryId: String): String {
+            val legacy = entryId.removePrefix(LEGACY_PREFIX)
+            return if (legacy != entryId && legacy.all { it.isDigit() }) "fuel-entry-${legacy.toLong()}" else "fuel-entry-$entryId"
+        }
+
+        private const val LEGACY_PREFIX = "00000000-0000-0000-0000-"
 
         val WRITE_NUTRITION = HealthPermission.getWritePermission(NutritionRecord::class)
 

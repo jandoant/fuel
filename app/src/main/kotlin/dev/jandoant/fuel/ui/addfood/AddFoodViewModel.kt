@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.addfood
 
+import dev.jandoant.fuel.core.sync.Ids
 import dev.jandoant.fuel.core.time.*
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -43,7 +44,7 @@ sealed interface FoodItem {
     data class Single(val food: Food) : FoodItem {
         override val key get() = "f${food.id}"
         override val name get() = food.displayName
-        val defaultPortion get() = Portion(0, food, food.defaultUnit, Amounts.defaultAmount(food.defaultUnit))
+        val defaultPortion get() = Portion(Ids.NEW, food, food.defaultUnit, Amounts.defaultAmount(food.defaultUnit))
     }
 
     data class Recipe(val recipe: RecipeTemplate) : FoodItem {
@@ -123,7 +124,7 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
                 }
             }
             // Recent food tapped on the home screen widget: open its portion sheet to confirm the amount.
-            if (route.foodId != 0L) c.foods.get(route.foodId)?.let { open(FoodItem.Single(it)) }
+            if (route.foodId.isNotEmpty()) c.foods.get(route.foodId)?.let { open(FoodItem.Single(it)) }
         }
     }
 

@@ -77,7 +77,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
-class RecipeDetailViewModel(private val c: AppContainer, private val id: Long) : ViewModel() {
+class RecipeDetailViewModel(private val c: AppContainer, private val id: String) : ViewModel() {
     val recipe = c.recipes.observe(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
     val slots = c.plan.slots.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MealSlot.DEFAULTS)
 
@@ -112,7 +112,7 @@ class RecipeDetailViewModel(private val c: AppContainer, private val id: Long) :
 
 /** Recipe details (PRD §7.10, RecipeDetail.dc.html). Edits change the template only. */
 @Composable
-fun RecipeDetailScreen(nav: Navigator, recipeId: Long) {
+fun RecipeDetailScreen(nav: Navigator, recipeId: String) {
     val vm = fuelViewModel(key = "recipe$recipeId") { c -> RecipeDetailViewModel(c, recipeId) }
     val recipe by vm.recipe.collectAsStateWithLifecycle()
     val slots by vm.slots.collectAsStateWithLifecycle()

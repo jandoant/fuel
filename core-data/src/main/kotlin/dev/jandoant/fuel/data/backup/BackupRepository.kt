@@ -4,6 +4,8 @@ import dev.jandoant.fuel.core.time.*
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import dev.jandoant.fuel.core.sync.Ids
+import dev.jandoant.fuel.data.db.DbJson
 import dev.jandoant.fuel.data.db.EntryIngredientEntity
 import dev.jandoant.fuel.data.db.FoodEntity
 import dev.jandoant.fuel.data.db.ForecastEntity
@@ -47,7 +49,30 @@ data class BackupDocument(
     val forecasts: List<ForecastEntity>,
 ) {
     companion object {
-        const val FORMAT = 1
+        /** 2 since v3 of the database (milestone S2): text ids. Format 1 files still import. */
+        const val FORMAT = 2
+    }
+
+    /** Numeric ids from a format-1 backup become [Ids.legacyId], the same ids the database migration gives them. */
+    fun normalizedIds(): BackupDocument {
+        fun n(id: String) = Ids.normalize(id)
+        return copy(
+            foods = foods.map { it.copy(id = n(it.id)) },
+            units = units.map { it.copy(id = n(it.id), foodId = n(it.foodId)) },
+            recipes = recipes.map { it.copy(id = n(it.id)) },
+            recipeIngredients = recipeIngredients.map { it.copy(id = n(it.id), recipeId = n(it.recipeId), foodId = n(it.foodId), unitId = n(it.unitId)) },
+            entries = entries.map { e ->
+                e.copy(
+                    id = n(e.id),
+                    templateId = e.templateId?.let(::n),
+                    templateSnapshotJson = e.templateSnapshotJson?.let { DbJson.encodeKeys(DbJson.decodeKeys(it)) },
+                )
+            },
+            entryIngredients = entryIngredients.map { it.copy(id = n(it.id), entryId = n(it.entryId), foodId = n(it.foodId), unitId = n(it.unitId)) },
+            measurements = measurements.map { it.copy(id = n(it.id)) },
+            phases = phases.map { it.copy(id = n(it.id)) },
+            snapshots = snapshots.map { it.copy(phaseId = n(it.phaseId)) },
+        )
     }
 }
 
@@ -93,8 +118,9 @@ class BackupRepository(
         restore(decode(text))
     }
 
-    suspend fun restore(doc: BackupDocument) {
-        require(doc.format <= BackupDocument.FORMAT) { "Backup was made by a newer version of Fuel" }
+    suspend fun restore(backup: BackupDocument) {
+        require(backup.format <= BackupDocument.FORMAT) { "Backup was made by a newer version of Fuel" }
+        val doc = backup.normalizedIds()
         db.tx {
             val sql = db.openHelper.writableDatabase
             listOf(
@@ -138,6 +164,7 @@ class BackupRepository(
     }
 
     companion object {
-        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false }
+        /** Lenient so that the numeric ids of format-1 backups read as text. */
+        val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = false; isLenient = true }
     }
 }

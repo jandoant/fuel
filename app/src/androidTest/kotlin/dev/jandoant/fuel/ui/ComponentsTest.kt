@@ -42,10 +42,10 @@ import kotlin.test.assertEquals
 class ComponentsTest {
     @get:Rule val rule = createComposeRule()
 
-    private val cup = ServingUnit(2, "cup (150 g)", 150.0, step = 0.5, min = 0.5, max = 4.0)
-    private val food = Food(1, "Skyr", null, null, FoodSource.CUSTOM,
+    private val cup = ServingUnit("2", "cup (150 g)", 150.0, step = 0.5, min = 0.5, max = 4.0)
+    private val food = Food("1", "Skyr", null, null, FoodSource.CUSTOM,
         Nutrients.of(Nutrient.ENERGY to 63.0, Nutrient.PROTEIN to 11.0, Nutrient.FAT to 0.2, Nutrient.CARBS to 4.0), Nutrients.ZERO, false,
-        listOf(ServingUnit.grams(1), cup))
+        listOf(ServingUnit.grams("1"), cup))
 
     @Test fun stepperRespectsStepRangeAndCommaInput() {
         var amount by mutableDoubleStateOf(0.5)
@@ -76,9 +76,9 @@ class ComponentsTest {
         val actions = RecordingActions()
         var expanded by mutableStateOf(false)
         val entry = PlanEntry(
-            1, LocalDate.of(2026, 11, 26), "breakfast", EntryKind.RECIPE, "Overnight oats", 7,
-            listOf(Portion(11, food, cup, 1.0)), eaten = false, sortOrder = 0,
-            templateSnapshot = listOf(PortionKey(1, 2, 2.0)), // differs → "edited"
+            "1", LocalDate.of(2026, 11, 26), "breakfast", EntryKind.RECIPE, "Overnight oats", "7",
+            listOf(Portion("11", food, cup, 1.0)), eaten = false, sortOrder = 0,
+            templateSnapshot = listOf(PortionKey("1", "2", 2.0)), // differs → "edited"
         )
         rule.setContent { FuelTheme { EntryCard(entry, expanded, { expanded = !expanded }, actions) } }
         rule.onNodeWithText("RECIPE").assertExists()
@@ -93,7 +93,7 @@ class ComponentsTest {
     }
 
     @Test fun eatenEntryShowsCheckedState() {
-        val entry = PlanEntry(2, LocalDate.of(2026, 11, 26), "lunch", EntryKind.SINGLE, "Skyr", null, listOf(Portion(12, food, cup, 1.0)), true, 0, null)
+        val entry = PlanEntry("2", LocalDate.of(2026, 11, 26), "lunch", EntryKind.SINGLE, "Skyr", null, listOf(Portion("12", food, cup, 1.0)), true, 0, null)
         rule.setContent { FuelTheme { EntryCard(entry, false, {}, RecordingActions()) } }
         rule.onNodeWithContentDescription("Skyr eaten").assertIsOn()
         rule.onNodeWithText("1 cup").assertExists()

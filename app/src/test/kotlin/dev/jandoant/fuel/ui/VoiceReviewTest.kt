@@ -25,11 +25,11 @@ class VoiceReviewTest {
         assertEquals("skyr", VoiceMatcher.queryVariants("skyr").first())
     }
 
-    private val g = ServingUnit.grams(1)
-    private val skyr = Food(1, "Skyr", null, null, FoodSource.CUSTOM, Nutrients.of(Nutrient.ENERGY to 63.0, Nutrient.PROTEIN to 11.0), Nutrients.ZERO, false, listOf(g))
+    private val g = ServingUnit.grams("1")
+    private val skyr = Food("1", "Skyr", null, null, FoodSource.CUSTOM, Nutrients.of(Nutrient.ENERGY to 63.0, Nutrient.PROTEIN to 11.0), Nutrients.ZERO, false, listOf(g))
 
     @Test fun `only included, matched lines are added`() {
-        val matched = VoiceLine(SpokenItem(200.0, SpokenUnit.GRAM, "skyr"), portion = Portion(0, skyr, g, 200.0), loading = false)
+        val matched = VoiceLine(SpokenItem(200.0, SpokenUnit.GRAM, "skyr"), portion = Portion("", skyr, g, 200.0), loading = false)
         val excluded = matched.copy(include = false)
         val unmatched = VoiceLine(SpokenItem(1.0, null, "xyz"), loading = false, include = false)
         val review = VoiceReview("…", listOf(matched, excluded, unmatched))

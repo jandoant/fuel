@@ -7,10 +7,10 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ServingUnitsTest {
-    private val g = ServingUnit(1, "g", 1.0, step = 10.0, min = 10.0, max = 1000.0, source = UnitSource.BUILT_IN)
-    private val cup = ServingUnit(2, "cup (150 g)", 150.0, step = 0.5, min = 0.5, max = 4.0)
-    private val tub = ServingUnit(3, "tub (500 g)", 500.0, step = 0.25, min = 0.25, max = 2.0)
-    private val piece = ServingUnit(4, "piece (64 g)", 64.0, step = 1.0, min = 1.0, max = null)
+    private val g = ServingUnit("1", "g", 1.0, step = 10.0, min = 10.0, max = 1000.0, source = UnitSource.BUILT_IN)
+    private val cup = ServingUnit("2", "cup (150 g)", 150.0, step = 0.5, min = 0.5, max = 4.0)
+    private val tub = ServingUnit("3", "tub (500 g)", 500.0, step = 0.25, min = 0.25, max = 2.0)
+    private val piece = ServingUnit("4", "piece (64 g)", 64.0, step = 1.0, min = 1.0, max = null)
 
     @Test fun `grams and labels`() {
         assertEquals(225.0, Amounts.grams(1.5, cup))

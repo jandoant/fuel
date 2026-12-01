@@ -18,7 +18,7 @@ import kotlinx.datetime.LocalDate
 enum class FoodSource(val label: String) { OPEN_FOOD_FACTS("Open Food Facts"), CUSTOM("Your food") }
 
 data class Food(
-    val id: Long,
+    val id: String,
     val name: String,
     val brand: String?,
     val barcode: String?,
@@ -38,7 +38,7 @@ data class Food(
     val missing: List<Nutrient> get() = per100g.missing()
     /** False when the energy value is unknown — the food must not be shown or counted as 0 kcal. */
     val hasEnergy: Boolean get() = per100g.has(Nutrient.ENERGY)
-    fun unit(id: Long): ServingUnit = units.firstOrNull { it.id == id } ?: defaultUnit
+    fun unit(id: String): ServingUnit = units.firstOrNull { it.id == id } ?: defaultUnit
     val displayName: String get() = if (brand.isNullOrBlank()) name else "$name ($brand)"
 
     /** An Open Food Facts product the user changed: filled-in or corrected values, or own serving units. */
@@ -51,7 +51,7 @@ data class Food(
 
 /** A food at an amount — used by template ingredients, plan-entry ingredients and the add sheet. */
 data class Portion(
-    val id: Long,
+    val id: String,
     val food: Food,
     val unit: ServingUnit,
     val amount: Double,
@@ -65,12 +65,12 @@ data class Portion(
     val key: PortionKey get() = PortionKey(food.id, unit.id, amount)
 }
 
-data class PortionKey(val foodId: Long, val unitId: Long, val amount: Double)
+data class PortionKey(val foodId: String, val unitId: String, val amount: Double)
 
 enum class RecipeTag(val label: String) { BREAKFAST("Breakfast"), MAIN("Main"), SNACK("Snack") }
 
 data class RecipeTemplate(
-    val id: Long,
+    val id: String,
     val name: String,
     val tags: Set<RecipeTag>,
     val favourite: Boolean,
@@ -123,14 +123,14 @@ data class MealSlot(
 enum class EntryKind { SINGLE, RECIPE }
 
 data class PlanEntry(
-    val id: Long,
+    val id: String,
     val date: LocalDate,
     val slotId: String,
     val kind: EntryKind,
     /** Recipe name (copied at planning time); single entries use the food name. */
     val name: String,
     /** Reference only — the entry owns its ingredients. */
-    val templateId: Long?,
+    val templateId: String?,
     val portions: List<Portion>,
     val eaten: Boolean,
     val sortOrder: Int,
@@ -163,7 +163,7 @@ enum class MeasurementType { WEIGHT, BODY_FAT, LEAN_MASS }
 data class Measurement(val time: Instant, val type: MeasurementType, val value: Double, val origin: String)
 
 data class Phase(
-    val id: Long,
+    val id: String,
     val name: String,
     val startDate: LocalDate,
     val endDate: LocalDate?,

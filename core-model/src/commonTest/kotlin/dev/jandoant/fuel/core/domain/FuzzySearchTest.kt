@@ -61,21 +61,21 @@ class FuzzySearchTest {
 }
 
 class CreatedByYouTest {
-    private val g = ServingUnit.grams(1, isDefault = true).copy(source = UnitSource.BUILT_IN)
+    private val g = ServingUnit.grams("1", isDefault = true).copy(source = UnitSource.BUILT_IN)
     private fun food(source: FoodSource, overrides: Nutrients = Nutrients.ZERO, units: List<ServingUnit> = listOf(g)) =
-        Food(1, "X", null, null, source, Nutrients.ZERO, overrides, false, units)
+        Food("1", "X", null, null, source, Nutrients.ZERO, overrides, false, units)
 
     @Test fun `own foods are created by you`() = assertTrue(food(FoodSource.CUSTOM).createdByYou)
 
     @Test fun `untouched Open Food Facts products are not`() {
-        val f = food(FoodSource.OPEN_FOOD_FACTS, units = listOf(g, ServingUnit(2, "serving (30 g)", 30.0, 0.5, 0.5, 10.0, source = UnitSource.OPEN_FOOD_FACTS)))
+        val f = food(FoodSource.OPEN_FOOD_FACTS, units = listOf(g, ServingUnit("2", "serving (30 g)", 30.0, 0.5, 0.5, 10.0, source = UnitSource.OPEN_FOOD_FACTS)))
         assertFalse(f.isEditedByYou)
         assertFalse(f.createdByYou)
     }
 
     @Test fun `Open Food Facts products with filled-in values or own units are`() {
         val filled = food(FoodSource.OPEN_FOOD_FACTS, overrides = Nutrients.of(dev.jandoant.fuel.core.model.Nutrient.FIBER to 3.0))
-        val ownUnit = food(FoodSource.OPEN_FOOD_FACTS, units = listOf(g, ServingUnit(3, "cup", 90.0, 0.5, 0.5, 4.0, source = UnitSource.USER)))
+        val ownUnit = food(FoodSource.OPEN_FOOD_FACTS, units = listOf(g, ServingUnit("3", "cup", 90.0, 0.5, 0.5, 4.0, source = UnitSource.USER)))
         assertTrue(filled.isEditedByYou && filled.createdByYou)
         assertTrue(ownUnit.isEditedByYou && ownUnit.createdByYou)
     }

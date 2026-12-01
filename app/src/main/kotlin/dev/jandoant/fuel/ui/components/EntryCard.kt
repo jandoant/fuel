@@ -215,8 +215,8 @@ fun EditedChip() = Text(
 fun MealTimelineSection(
     slot: MealSlot,
     entries: List<PlanEntry>,
-    expandedId: Long?,
-    onExpand: (Long) -> Unit,
+    expandedId: String?,
+    onExpand: (String) -> Unit,
     actions: EntryActions,
     onAdd: () -> Unit,
     showCheckboxes: Boolean,

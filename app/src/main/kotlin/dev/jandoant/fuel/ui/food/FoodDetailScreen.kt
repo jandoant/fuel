@@ -71,7 +71,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-class FoodDetailViewModel(private val c: AppContainer, private val foodId: Long) : ViewModel() {
+class FoodDetailViewModel(private val c: AppContainer, private val foodId: String) : ViewModel() {
     val food = c.foods.observe(foodId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun toggleFavourite() = viewModelScope.launch { food.value?.let { c.foods.setFavourite(it.id, !it.favourite) } }
@@ -90,7 +90,7 @@ class FoodDetailViewModel(private val c: AppContainer, private val foodId: Long)
 
 /** Food details (PRD §7.3, Portion.dc.html): read-only for adding, plus the serving units editor. */
 @Composable
-fun FoodDetailScreen(nav: Navigator, foodId: Long) {
+fun FoodDetailScreen(nav: Navigator, foodId: String) {
     val vm = fuelViewModel(key = "food$foodId") { c -> FoodDetailViewModel(c, foodId) }
     val food by vm.food.collectAsStateWithLifecycle()
     val f = food ?: return

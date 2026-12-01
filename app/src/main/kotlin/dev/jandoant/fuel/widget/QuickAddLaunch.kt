@@ -10,7 +10,7 @@ import dev.jandoant.fuel.MainActivity
  *
  * [slotId] null = pick the slot by time of day when the app opens.
  */
-data class QuickAddLaunch(val slotId: String?, val voice: Boolean = false, val foodId: Long = 0) {
+data class QuickAddLaunch(val slotId: String?, val voice: Boolean = false, val foodId: String = "") {
 
     fun intent(context: Context): Intent = Intent(context, MainActivity::class.java)
         .setAction(ACTION)
@@ -31,7 +31,7 @@ data class QuickAddLaunch(val slotId: String?, val voice: Boolean = false, val f
             return QuickAddLaunch(
                 slotId = intent.getStringExtra(EXTRA_SLOT),
                 voice = intent.getBooleanExtra(EXTRA_VOICE, false),
-                foodId = intent.getLongExtra(EXTRA_FOOD, 0),
+                foodId = intent.getStringExtra(EXTRA_FOOD).orEmpty(),
             )
         }
     }

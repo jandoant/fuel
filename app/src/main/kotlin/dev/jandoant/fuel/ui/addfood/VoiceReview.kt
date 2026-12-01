@@ -1,5 +1,6 @@
 package dev.jandoant.fuel.ui.addfood
 
+import dev.jandoant.fuel.core.sync.Ids
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.Portion
 import dev.jandoant.fuel.core.model.Amounts
@@ -60,7 +61,7 @@ class VoiceMatcher(private val foods: FoodRepository) {
             is VoiceCandidate.Remote -> foods.cache(c.product)
         }
         val r = VoiceResolver.resolve(item, food.units)
-        return Portion(0, food, r.unit, r.amount) to r.note
+        return Portion(Ids.NEW, food, r.unit, r.amount) to r.note
     }
 
     companion object {

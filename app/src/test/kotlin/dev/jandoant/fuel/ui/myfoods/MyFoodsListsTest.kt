@@ -12,9 +12,9 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 
 class MyFoodsListsTest {
-    private val g = ServingUnit.grams(1, isDefault = true)
+    private val g = ServingUnit.grams("1", isDefault = true)
     private fun food(id: Long, name: String, source: FoodSource, fav: Boolean = false, edited: Boolean = false, created: Long = 0) =
-        Food(id, name, null, null, source, Nutrients.of(Nutrient.ENERGY to 100.0),
+        Food(id.toString(), name, null, null, source, Nutrients.of(Nutrient.ENERGY to 100.0),
             if (edited) Nutrients.of(Nutrient.FIBER to 2.0) else Nutrients.ZERO, fav, listOf(g), createdAt = Instant.fromEpochSeconds(created))
 
     private val skyr = food(1, "Skyr", FoodSource.OPEN_FOOD_FACTS, fav = true)
@@ -25,7 +25,7 @@ class MyFoodsListsTest {
     private val apple = food(6, "Apple", FoodSource.OPEN_FOOD_FACTS)
     private val visible = listOf(apple, oats, bar, shake, skyr, soup)
     // Most recently added first, each at the amount last added.
-    private val lastAdded = listOf(Portion(30, oats, g, 60.0), Portion(20, skyr, g, 250.0), Portion(10, bar, g, 45.0))
+    private val lastAdded = listOf(Portion("30", oats, g, 60.0), Portion("20", skyr, g, 250.0), Portion("10", bar, g, 45.0))
 
     private fun build(tab: MyFoodsTab, query: String = "", mine: Boolean = false) = MyFoodsLists.build(tab, query, mine, visible, lastAdded)
 

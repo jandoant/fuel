@@ -44,12 +44,12 @@ import dev.jandoant.fuel.ui.theme.FuelType
 import kotlinx.coroutines.launch
 
 class FoodEditorViewModel(private val c: AppContainer, private val route: FoodEditorRoute) : ViewModel() {
-    suspend fun load() = if (route.foodId != 0L) c.foods.get(route.foodId) else null
+    suspend fun load() = if (route.foodId.isNotEmpty()) c.foods.get(route.foodId) else null
 
-    fun save(name: String, brand: String, values: Map<Nutrient, Double>, unitName: String, unitGrams: Double?, onDone: (Long) -> Unit) =
+    fun save(name: String, brand: String, values: Map<Nutrient, Double>, unitName: String, unitGrams: Double?, onDone: (String) -> Unit) =
         viewModelScope.launch {
             val n = Nutrients(values)
-            val id = if (route.foodId != 0L) {
+            val id = if (route.foodId.isNotEmpty()) {
                 c.foods.updateCustom(route.foodId, name, brand, n); route.foodId
             } else {
                 val units = if (unitGrams != null && unitGrams > 0 && unitName.isNotBlank()) {
@@ -63,7 +63,7 @@ class FoodEditorViewModel(private val c: AppContainer, private val route: FoodEd
             onDone(id)
         }
 
-    private suspend fun setBarcode(id: Long, code: String) {
+    private suspend fun setBarcode(id: String, code: String) {
         val dao = c.db.foodDao()
         dao.byId(id)?.let { dao.update(it.copy(barcode = code)) }
     }
@@ -78,7 +78,7 @@ fun FoodEditorScreen(nav: Navigator, route: FoodEditorRoute) {
     val values = remember { mutableStateMapOf<Nutrient, Double>() }
     var unitName by remember { mutableStateOf("") }
     var unitGrams by remember { mutableStateOf<Double?>(null) }
-    val editing = route.foodId != 0L
+    val editing = route.foodId.isNotEmpty()
     LaunchedEffect(Unit) {
         vm.load()?.let { f -> name = f.name; brand = f.brand.orEmpty(); values.putAll(f.sourcePer100g.values) }
     }

@@ -71,7 +71,7 @@ class HealthConnectMirror(
         }
     }
 
-    override fun remove(entryId: Long) {
+    override fun remove(entryId: String) {
         scope.launch {
             runCatching { if (hc.availability() == HcAvailability.AVAILABLE) hc.deleteEaten(entryId) }
                 .onFailure { Log.w(HealthConnectGateway.TAG, "NutritionRecord delete failed", it) }

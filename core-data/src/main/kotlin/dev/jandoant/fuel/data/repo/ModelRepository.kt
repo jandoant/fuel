@@ -186,13 +186,13 @@ class ModelRepository(
 
     // --- Phases (PRD §7.12) ---
 
-    suspend fun setPhaseStart(phaseId: Long, start: LocalDate) {
+    suspend fun setPhaseStart(phaseId: String, start: LocalDate) {
         val dao = db.modelDao()
         val p = dao.phases().firstOrNull { it.id == phaseId } ?: return
         dao.updatePhase(p.copy(startDate = minOf(start, clock()).toEpochDay()))
     }
 
-    suspend fun setStartingMaintenance(phaseId: Long, kcal: Double) {
+    suspend fun setStartingMaintenance(phaseId: String, kcal: Double) {
         val dao = db.modelDao()
         val p = dao.phases().firstOrNull { it.id == phaseId } ?: return
         dao.updatePhase(p.copy(startingMaintenance = kcal.coerceIn(1000.0, 6000.0)))

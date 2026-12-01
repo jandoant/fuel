@@ -12,12 +12,12 @@ import kotlin.test.assertTrue
 
 /** Decision #43: entries marked as estimates make intake uncertain, and uncertain cycles move maintenance less. */
 class EstimatesTest {
-    private val grams = ServingUnit(1, "g", 1.0, 1.0, 1.0, null, isDefault = true)
+    private val grams = ServingUnit("1", "g", 1.0, 1.0, 1.0, null, isDefault = true)
 
     private fun entry(id: Long, kcal: Int, eaten: Boolean = true, estimate: Boolean = false): PlanEntry {
         // 100 g of a food with [kcal] per 100 g.
-        val food = Food(id, "Food $id", null, null, FoodSource.CUSTOM, Nutrients(mapOf(Nutrient.ENERGY to kcal.toDouble())), Nutrients(emptyMap()), false, listOf(grams))
-        return PlanEntry(id, day(0), "lunch", EntryKind.SINGLE, food.name, null, listOf(Portion(id, food, grams, 100.0)), eaten, 0, null, estimate)
+        val food = Food(id.toString(), "Food $id", null, null, FoodSource.CUSTOM, Nutrients(mapOf(Nutrient.ENERGY to kcal.toDouble())), Nutrients(emptyMap()), false, listOf(grams))
+        return PlanEntry(id.toString(), day(0), "lunch", EntryKind.SINGLE, food.name, null, listOf(Portion(id.toString(), food, grams, 100.0)), eaten, 0, null, estimate)
     }
 
     @Test fun `exact entries add no uncertainty`() {
