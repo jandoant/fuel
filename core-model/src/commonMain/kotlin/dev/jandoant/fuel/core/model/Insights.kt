@@ -137,5 +137,5 @@ object Aggregation {
         else -> Bucket.MONTH
     }
 
-    fun daysBetween(a: LocalDate, b: LocalDate): Long = daysBetween(a, b)
+    fun daysBetween(a: LocalDate, b: LocalDate): Long = dev.jandoant.fuel.core.time.daysBetween(a, b)
 }

@@ -1,0 +1,147 @@
+package dev.jandoant.fuel.engine
+
+import dev.jandoant.fuel.core.time.minusDays
+import dev.jandoant.fuel.core.time.toEpochDay
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class EngineTest {
+    private val today = LocalDate(2026, 12, 1)
+    private var clock = 1_764_600_000_000L
+
+    private fun engine() = Engine().also { it.setToday(today) }
+
+    /** Stamps and applies a change the way the React app does. */
+    private fun Engine.write(c: Change): Change {
+        assertNull(c.error, c.error)
+        apply(c.drafts.mapIndexed { i, d -> Row(d.tbl, d.id, clock + i, "test", d.data == null, d.data ?: JsonObject(emptyMap())) })
+        clock += 1000
+        return c
+    }
+
+    private fun args(vararg p: Pair<String, Any?>) = buildJsonObject {
+        p.forEach { (k, v) ->
+            when (v) {
+                null -> put(k, kotlinx.serialization.json.JsonNull)
+                is String -> put(k, v)
+                is Number -> put(k, v)
+                is Boolean -> put(k, v)
+                is kotlinx.serialization.json.JsonElement -> put(k, v)
+                else -> error("bad arg")
+            }
+        }
+    }
+
+    private fun Engine.skyr(): String = write(mutate("createFood", args(
+        "name" to "Skyr", "per100" to buildJsonObject { put("ENERGY", 63); put("PROTEIN", 11); put("FAT", 0.2); put("CARBS", 4); put("FIBER", 0) },
+        "units" to JsonArray(listOf(buildJsonObject { put("name", "cup (150 g)"); put("grams", 150) })),
+    ), clock)).id!!
+
+    @Test
+    fun addFoodShowsUpOnTheDayWithTotals() {
+        val e = engine()
+        val skyr = e.skyr()
+        val food = e.db.catalog.getValue(skyr)
+        assertEquals("cup (150 g)", food.defaultUnit.name)
+        e.write(e.mutate("addSingle", args("date" to "2026-12-01", "slotId" to "breakfast", "foodId" to skyr, "unitId" to food.defaultUnit.id, "amount" to 2.0), clock))
+        val day = e.day(today)
+        val breakfast = day.sections.first { it.slot.id == "breakfast" }
+        assertEquals(1, breakfast.entries.size)
+        assertEquals(189, day.summary.calories.planned)
+        assertEquals(0, day.summary.calories.eaten)
+        assertEquals("2 cup", breakfast.entries.single().amountText)
+
+        val entryId = breakfast.entries.single().id
+        e.write(e.mutate("setEaten", args("entryId" to entryId, "eaten" to true), clock))
+        assertEquals(189, e.day(today).summary.calories.eaten)
+        assertTrue(e.day(today).sections.first { it.slot.id == "breakfast" }.complete)
+    }
+
+    @Test
+    fun recipeIsPlannedAsAnIndependentCopy() {
+        val e = engine()
+        val skyr = e.skyr()
+        val g = e.db.catalog.getValue(skyr).gramUnit.id
+        val recipe = e.write(e.mutate("createRecipe", args("name" to "Bowl", "tags" to JsonArray(listOf(JsonPrimitive("BREAKFAST"))),
+            "portions" to JsonArray(listOf(buildJsonObject { put("foodId", skyr); put("unitId", g); put("amount", 200) }))), clock)).id!!
+        val entry = e.write(e.mutate("addRecipe", args("date" to "2026-12-01", "slotId" to "breakfast", "recipeId" to recipe), clock)).id!!
+        val ing = e.db.entry(entry)!!.portions.single()
+        e.write(e.mutate("updatePortion", args("entryId" to entry, "ingredientId" to ing.id, "unitId" to g, "amount" to 300.0), clock))
+        assertEquals(200.0, e.db.recipe(recipe)!!.ingredients.single().amount, "template unchanged")
+        assertTrue(e.db.entry(entry)!!.edited)
+        e.write(e.mutate("saveEntryToTemplate", args("entryId" to entry), clock))
+        assertEquals(300.0, e.db.recipe(recipe)!!.ingredients.single().amount)
+        assertTrue(!e.db.entry(entry)!!.edited)
+    }
+
+    @Test
+    fun modelGivesAZoneAfterWeighInsAndSettingsChangeIt() {
+        val e = engine()
+        val phaseId = "00000000-0000-0000-0000-000000000001"
+        e.apply(listOf(Row(Tables.PHASE, phaseId, 1, "phone", false, columns(
+            "id" to phaseId, "name" to "Phase 1", "startDate" to today.minusDays(20).toEpochDay(), "endDate" to null,
+            "startingMaintenance" to 2600.0, "scaleHistoryOnly" to false,
+        ))))
+        val rows = (0..20).map { i ->
+            val day = today.minusDays(20 - i)
+            val id = "m$i"
+            Row(Tables.MEASUREMENT, id, 1, "phone", false, columns(
+                "id" to id, "time" to (day.toEpochDay() * 86_400_000L + 7 * 3_600_000L), "type" to "WEIGHT", "value" to 80.0 - i * 0.05, "origin" to "scale",
+            ))
+        }
+        e.apply(rows)
+        val energy = InsightViews.energy(e.model())
+        assertNotNull(energy.zone)
+        assertTrue(energy.zone!!.target in 1800..2600, "target ${energy.zone}")
+        assertEquals("Phase 1", energy.phase.name)
+        val before = energy.zone!!.target
+        e.write(e.mutate("saveSettings", args("settings" to WebSettings(goalLowPct = 0.0, goalHighPct = 0.0).toRow()), clock))
+        val after = InsightViews.energy(e.model()).zone!!.target
+        assertTrue(after > before, "maintain goal raises the target: $before → $after")
+        val body = InsightViews.body(e.model(), 0)
+        assertEquals(21, body.points.size)
+        assertNotNull(body.balance)
+    }
+
+    @Test
+    fun queriesAnswerJson() {
+        val e = engine()
+        e.skyr()
+        val foods = e.query("foods", args("tab" to "all")).jsonArray
+        assertEquals(1, foods.size)
+        val voice = e.query("voice", args("text" to "200 Gramm Skyr")).jsonArray
+        assertEquals(200.0, voice.single().jsonObject["resolvedAmount"]!!.jsonPrimitive.content.toDouble())
+        val effect = e.query("effect", args("date" to "2026-12-01", "portions" to JsonArray(listOf(buildJsonObject {
+            put("foodId", e.db.visibleFoods.single().id); put("unitId", e.db.visibleFoods.single().gramUnit.id); put("amount", 100)
+        })))).jsonObject
+        assertEquals(63, effect["added"]!!.jsonObject["kcal"]!!.jsonPrimitive.int)
+        e.query("checkins", JsonObject(emptyMap()))
+        e.query("trends", args("range" to 1))
+        e.query("settings", JsonObject(emptyMap()))
+        e.query("week", JsonObject(emptyMap()))
+    }
+
+    @Test
+    fun backupImportCarriesTheSettings() {
+        val text = """{"format":2,"createdAt":1764000000000,"foods":[],"entries":[],"settings":{"goalLowPct":-0.5,"goalHighPct":-1.0,"fiberMinG":35,"backupFolderUri":"content://x"}}"""
+        val r = BackupImport.parse(text, "web")
+        val row = r.rows.single { it.tbl == Tables.SETTING }
+        val e = engine()
+        e.apply(listOf(row))
+        assertEquals(35, e.db.settings.fiberMinG)
+        assertEquals(-1.0, e.db.settings.goalHighPct)
+    }
+}

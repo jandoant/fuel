@@ -1,0 +1,83 @@
+@import "tailwindcss";
+@import "@fontsource/manrope/500.css";
+@import "@fontsource/manrope/600.css";
+@import "@fontsource/manrope/700.css";
+@import "@fontsource/manrope/800.css";
+
+/* Style D tokens (docs/design-system.md). Light only, like the phone app. */
+@theme {
+  --font-sans: "Manrope", system-ui, sans-serif;
+
+  --color-bg: #f6f3ee;
+  --color-surface: #ffffff;
+  --color-ink: #1e1b18;
+  --color-muted: #776e65;
+  --color-subtle: #857c73;
+  --color-faint: #b5aba0;
+  --color-line: #efe9e1;
+  --color-line-2: #f2ede6;
+  --color-track: #e9e2d8;
+  --color-dashed: #ddd5cb;
+  --color-input: #ded6cb;
+  --color-check: #d6cec4;
+
+  --color-accent: #22a06b;
+  --color-accent-soft: #bfe6d2;
+  --color-accent-text: #177a50;
+  --color-accent-bg: #e6f5ec;
+
+  --color-protein: #4f46e5;
+  --color-protein-soft: #c7c9f7;
+  --color-protein-tint: #eef0ff;
+  --color-fat: #ea6a2a;
+  --color-fat-soft: #f8cdb4;
+  --color-fat-tint: #fff1e8;
+  --color-carbs: #1f9d63;
+  --color-carbs-soft: #b9e5cd;
+  --color-carbs-tint: #e8f6ee;
+  --color-fiber: #a27b2c;
+  --color-fiber-soft: #e9d7ae;
+  --color-fiber-tint: #fbf3e2;
+
+  --color-recipe: #7048c7;
+  --color-recipe-bg: #f1ebfc;
+  --color-recipe-line: #d9cbf4;
+  --color-warn: #c2410c;
+  --color-warn-bg: #ffede3;
+  --color-danger: #b42318;
+  --color-danger-bg: #fde8e6;
+
+  --radius-card: 22px;
+  --radius-entry: 18px;
+  --radius-tile: 12px;
+  --radius-input: 8px;
+
+  --shadow-soft: 0 1px 2px rgba(40, 30, 20, 0.05);
+  --shadow-lift: 0 1px 2px rgba(40, 30, 20, 0.05), 0 12px 32px rgba(40, 30, 20, 0.06);
+  --shadow-pop: 0 8px 40px rgba(40, 30, 20, 0.16);
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-weight: 500;
+    font-feature-settings: "tnum" 1;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  input, select, textarea { font: inherit; }
+}
+
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0 1.5px, transparent 1.5px 5px);
+}
+@utility tnum { font-variant-numeric: tabular-nums; }
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}

@@ -9,7 +9,7 @@ Milestone S3 of `docs/multi-device-plan.md`, decisions #45–#58. One Cloudflare
 | `POST /sync/reset` | deletes every row; body `{"confirm":"delete everything"}` (decision #58) |
 | `GET /sync/check` | `{ok: true}` when the key is right |
 | `GET /health` | liveness, and `keyConfigured` once `SYNC_KEY` is set |
-| everything else | static files from `public/` (the web app from S4) |
+| everything else | static files from `public/` (the web app, `web/` built by the deploy workflow; decision #59) |
 
 There are no server backups (they would need R2, which needs a credit card); the phone's daily JSON backup is the backup.
 

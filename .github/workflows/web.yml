@@ -1,10 +1,11 @@
-# Web app (milestone S4): unit tests and a production build on every PR that touches it. The deploy happens in
-# worker.yml, which builds the same distribution into worker/public.
+# Web app (decision #59): the Kotlin engine (engine/, all nutrition and energy maths, compiled to WebAssembly) and the
+# React + shadcn/ui app (web/) on every PR that touches them: engine tests, type check, production build and a
+# browser smoke test at phone, tablet and desktop widths. The deploy happens in worker.yml.
 name: web
 
 on:
   pull_request:
-    paths: ["web/**", "core-model/**", "gradle/**", "*.gradle.kts", ".github/workflows/web.yml"]
+    paths: ["web/**", "engine/**", "core-model/**", "gradle/**", "*.gradle.kts", ".github/workflows/web.yml", ".github/scripts/web-smoke.mjs"]
   workflow_dispatch:
 
 concurrency:
@@ -20,14 +21,21 @@ jobs:
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - uses: gradle/actions/setup-gradle@v5
-      - name: Tests and production build
-        run: ./gradlew --stacktrace :web:wasmJsBrowserTest :web:wasmJsBrowserDistribution
-      - name: Size of the build
-        run: du -ah web/build/dist/wasmJs/productionExecutable | sort -h | tail -15
+      - name: Engine tests and WebAssembly build
+        run: ./gradlew --stacktrace :core-model:jvmTest :engine:jvmTest :engine:wasmJsBrowserProductionLibraryDistribution
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+      - name: Type check and production build
+        working-directory: web
+        run: |
+          npm ci
+          npx tsc --noEmit
+          npm run build
+          du -ah dist | sort -h | tail -12
       - name: Smoke test in a browser (screenshots in the log)
         run: |
           cd .github/scripts && npm init -y >/dev/null && npm i --no-save playwright@1.60.0 >/dev/null
-          CHROME_PATH=$(command -v google-chrome || command -v chromium) node web-smoke.mjs ../../web/build/dist/wasmJs/productionExecutable
+          CHROME_PATH=$(command -v google-chrome || command -v chromium) node web-smoke.mjs ../../web/dist
       - name: Test results
         if: always()
-        run: find web/build/test-results -name '*.xml' -exec grep -ho '<testsuite [^>]*>' {} + || true
+        run: find engine/build/test-results core-model/build/test-results -name '*.xml' -exec grep -ho '<testsuite [^>]*>' {} + || true

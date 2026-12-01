@@ -17,6 +17,7 @@ A native Android app for one person (Jan) that combines smart-scale data with me
 - Keep **all nutrition/energy maths in a pure Kotlin module** (`domain/` or `:core-model`) with JUnit tests — no Android dependencies there.
   - `:core-model` is Kotlin Multiplatform (JVM + wasmJs, decision #53): use kotlinx-datetime / `kotlin.time`, never java.* APIs, in `src/commonMain`.
 - Multi-device work (sync, web app, Chrome extension) follows `docs/multi-device-plan.md`, milestones S1–S6.
+  - Web app (decision #59): `web/` is React + shadcn/ui; all maths comes from `engine/` (Kotlin → wasm, wraps `:core-model`). Never reimplement nutrition or energy maths in TypeScript; add an engine query instead.
 - Custom Compose theme from `docs/design-system.md`; do not ship the stock Material look.
 - English UI strings in `strings.xml`; `app_name` = "Fuel".
 - Application id / namespace: `dev.jandoant.fuel` (never change it).
