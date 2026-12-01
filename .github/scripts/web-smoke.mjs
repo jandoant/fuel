@@ -177,6 +177,9 @@ await offPage.route("https://search.openfoodfacts.org/**", (r) => r.fulfill({ js
 ] } }));
 await offPage.route("https://world.openfoodfacts.org/**", (r) => r.fulfill({ json: { status: 0 } }));
 await offPage.getByRole("button", { name: "Add to lunch" }).click();
+// The docked panel remounts when it is aimed at a meal; let that settle so the typed query isn't wiped.
+await offPage.getByRole("heading", { name: "Add to lunch" }).waitFor();
+await offPage.waitForTimeout(500);
 await offPage.getByRole("textbox", { name: "Search" }).fill("protein pudding");
 await offPage.getByRole("button", { name: /Search Open Food Facts/ }).click();
 await offPage.getByText("Ehrmann").first().waitFor({ timeout: 5000 });
