@@ -52,4 +52,4 @@ ui-shared/   Compose screens    app/        Android app        web/  wasmJs entr
 extension/   Chrome extension   worker/     Cloudflare Worker (TypeScript, wrangler.toml, D1 migrations)
 ```
 
-Long runs (Android builds, full test suites) run on Jan's PC; the cloud container cannot reach Google's Maven.
+Long runs (on-device tests) run on Jan's PC; the cloud container cannot reach Google's Maven. Android and web builds plus unit tests also run on GitHub Actions (`android` and `web` workflows).

@@ -52,3 +52,4 @@ rootProject.name = "Fuel"
 include(":app")
 include(":core-model")
 include(":core-data")
+include(":web")

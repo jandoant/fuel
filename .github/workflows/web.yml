@@ -1,0 +1,33 @@
+# Web app (milestone S4): unit tests and a production build on every PR that touches it. The deploy happens in
+# worker.yml, which builds the same distribution into worker/public.
+name: web
+
+on:
+  pull_request:
+    paths: ["web/**", "core-model/**", "gradle/**", "*.gradle.kts", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Tests and production build
+        run: ./gradlew --stacktrace :web:wasmJsBrowserTest :web:wasmJsBrowserDistribution
+      - name: Size of the build
+        run: du -ah web/build/dist/wasmJs/productionExecutable | sort -h | tail -15
+      - name: Smoke test in a browser (screenshots in the log)
+        run: |
+          cd .github/scripts && npm init -y >/dev/null && npm i --no-save playwright@1.60.0 >/dev/null
+          CHROME_PATH=$(command -v google-chrome || command -v chromium) node web-smoke.mjs ../../web/build/dist/wasmJs/productionExecutable
+      - name: Test results
+        if: always()
+        run: find web/build/test-results -name '*.xml' -exec grep -ho '<testsuite [^>]*>' {} + || true
