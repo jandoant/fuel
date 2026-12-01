@@ -21,6 +21,7 @@ class FuelApp : Application() {
             override fun onStart(owner: LifecycleOwner) {
                 container.model.refreshDay()
                 Jobs.syncNow(this@FuelApp)
+                Jobs.cloudSyncNow(this@FuelApp)
             }
         })
     }

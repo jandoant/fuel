@@ -1,0 +1,33 @@
+# Fuel sync backend (milestone S3, docs/multi-device-plan.md). Deployed by .github/workflows/worker.yml.
+name = "fuel"
+main = "src/index.ts"
+compatibility_date = "2026-08-15"
+workers_dev = true
+
+# The web app (S4) is served from here as static assets; until then a small placeholder page.
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = ["/sync/*", "/health", "/whoami"]
+
+[vars]
+# Cloudflare Access (decision #50). Both are filled in after Access is switched on; until then every
+# API request is refused (fail closed). ACCESS_TEAM_DOMAIN like "jandoant.cloudflareaccess.com".
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""
+BACKUP_KEEP_DAYS = "30"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fuel"
+# Replaced by the deploy workflow with the id of the "fuel" database (created on the first deploy).
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "fuel-backups"
+
+[triggers]
+# Nightly JSON backup of all rows into R2, 03:15 UTC.
+crons = ["15 3 * * *"]
