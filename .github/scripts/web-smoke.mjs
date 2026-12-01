@@ -93,9 +93,9 @@ await page.mouse.click(210, 165); // search field
 await page.keyboard.type("skyr");
 await page.waitForTimeout(1000);
 await shot("search");
-await page.mouse.click(276, 84); // "My foods" tab (only visible on the main screens)
+await page.mouse.click(210, 267); // pick Skyr
 await page.waitForTimeout(800);
-await shot("after");
+await shot("amount");
 console.log("PUSHED", JSON.stringify(pushed.map((r) => r.tbl)));
 console.log("ERRORS", JSON.stringify(errors.slice(0, 20)));
 await browser.close();
