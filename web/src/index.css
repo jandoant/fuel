@@ -81,3 +81,6 @@
   scrollbar-width: none;
   &::-webkit-scrollbar { display: none; }
 }
+
+/* Width of the docked "Add food" panel in the tablet/desktop split screen. */
+:root { --dock-w: clamp(340px, 34vw, 440px); }

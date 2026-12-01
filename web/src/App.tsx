@@ -5,10 +5,11 @@ import { store, useStore } from "@/lib/store";
 import { engine } from "@/lib/engine";
 import { NavContent } from "@/components/nav";
 import { ShellContext, useMediaQuery, type AddTarget, type ShellApi } from "@/components/shell-context";
-import { AddFoodSheet } from "@/components/add-food";
+import { AddFoodPanel, AddFoodSheet, type DockRequest } from "@/components/add-food";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { Today } from "@/screens/today";
 import { Plan } from "@/screens/plan";
 import { CalendarScreen } from "@/screens/calendar";
@@ -23,8 +24,9 @@ import { SettingsScreen, StartingScreen } from "@/screens/settings";
 import { DataScreen } from "@/screens/data";
 
 /*
- * App shell: a fixed sidebar from 1024 px (desktop, landscape tablet), the phone's drawer below. "Add food" is one
- * sheet for the whole app (bottom sheet on phones, centred panel on wider screens).
+ * App shell: a fixed sidebar from 1024 px (desktop, landscape tablet), the phone's drawer below. From 768 px, Today
+ * and the meal plan are a split screen: the day on the left, "Add food" docked on the right. Everywhere else (and
+ * on phones) "Add food" is a sheet (bottom sheet on phones, centred panel on wider screens).
  */
 
 function Screen() {
@@ -90,24 +92,38 @@ export function App() {
   const ready = useStore((s) => s.ready);
   const engineError = useStore((s) => s.engineError);
   const wide = useMediaQuery("(min-width: 1024px)");
+  const split = useMediaQuery("(min-width: 768px)");
+  const today = useStore((s) => s.today);
   const [navOpen, setNavOpen] = React.useState(false);
   const [add, setAdd] = React.useState<{ target: AddTarget; voice?: boolean; n: number } | null>(null);
+  const [dockReq, setDockReq] = React.useState<DockRequest | null>(null);
   const route = useRoute();
+  const screen = route.parts[0] ?? "";
+  // CSS decides what shows (so a passing resize never drops a half-done entry); JS only decides where "+" goes.
+  const dockScreen = screen === "" || screen === "plan";
+  const docked = split && dockScreen;
+  // The day on the left: Today is always today; the plan shows its selected day.
+  const dockDate = screen === "plan" ? route.params.get("date") ?? today : today;
   const api = React.useMemo<ShellApi>(() => ({
     wide,
     openNav: () => setNavOpen(true),
-    openAddFood: (target, opts) => setAdd({ target, voice: opts?.voice, n: Date.now() }),
-  }), [wide]);
+    openAddFood: (target, opts) => {
+      if (docked && target.kind === "plan" && target.date === dockDate) setDockReq({ slotId: target.slotId, voice: opts?.voice, n: Date.now() });
+      else setAdd({ target, voice: opts?.voice, n: Date.now() });
+    },
+  }), [wide, docked, dockDate]);
 
   if (!ready) return <Loading error={engineError} />;
 
-  const quickAdd = (voice: boolean) => {
-    const today = new Date();
-    const slotId = engine.query<string>("defaultSlot", { time: `${String(today.getHours()).padStart(2, "0")}:${String(today.getMinutes()).padStart(2, "0")}` });
-    const date = route.parts[0] === "plan" && route.params.get("date") ? route.params.get("date")! : undefined;
-    api.openAddFood({ kind: "plan", date: date ?? store.getState().today, slotId }, { voice });
+  const slotNow = () => {
+    const now = new Date();
+    return engine.query<string>("defaultSlot", { time: `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}` });
   };
-  const showFab = ["", "plan", "calendar"].includes(route.parts[0] ?? "");
+  const quickAdd = (voice: boolean) => {
+    const date = screen === "plan" && route.params.get("date") ? route.params.get("date")! : undefined;
+    api.openAddFood({ kind: "plan", date: date ?? store.getState().today, slotId: slotNow() }, { voice });
+  };
+  const showFab = ["", "plan", "calendar"].includes(screen);
 
   return (
     <ShellContext.Provider value={api}>
@@ -125,11 +141,16 @@ export function App() {
             </SheetContent>
           </Sheet>
         )}
-        <main className={wide ? "pl-[272px]" : ""}>
+        <main className={cn("@container", wide && "pl-[272px]", dockScreen && "md:pr-[var(--dock-w)]")}>
           <Boundary resetKey={route.path}><Screen /></Boundary>
         </main>
+        {dockScreen && (
+          <div className="fixed inset-y-0 right-0 z-20 hidden w-[var(--dock-w)] md:block">
+            <AddFoodPanel date={dockDate} defaultSlotId={slotNow()} request={dockReq} />
+          </div>
+        )}
         {showFab && (
-          <div className="fixed bottom-5 right-5 z-20 flex flex-col items-end gap-3 lg:bottom-8 lg:right-8">
+          <div className={cn("fixed bottom-5 right-5 z-20 flex flex-col items-end gap-3 lg:bottom-8 lg:right-8", dockScreen && "md:hidden")}>
             <button onClick={() => quickAdd(true)} aria-label="Add food by voice (German)"
               className="grid size-12 place-items-center rounded-full bg-surface text-ink shadow-lift hover:bg-line-2"><Mic className="size-5" /></button>
             <button onClick={() => quickAdd(false)} aria-label="Add food"

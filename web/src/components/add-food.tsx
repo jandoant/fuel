@@ -40,8 +40,56 @@ const TABS = [
 ] as const;
 
 export function AddFoodSheet({ target, voice, onClose }: { target: AddTarget; voice?: boolean; onClose: () => void }) {
+  return (
+    <Sheet open onOpenChange={(o) => !o && onClose()}>
+      <SheetContent side="bottom" className="md:w-[600px] md:h-[min(760px,86dvh)] h-[92dvh]" aria-describedby={undefined}>
+        <AddFoodBody target={target} voice={voice} onDone={onClose} onLeave={onClose}
+          Title={SheetTitle} Description={SheetDescription} headerClass="pr-14" />
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** What the docked panel is asked to do from outside: switch meal, or start voice entry. */
+export interface DockRequest { slotId?: string; voice?: boolean; n: number }
+
+/**
+ * Split screen on tablet and desktop: "Add food" stays open beside Today or the meal plan, always aimed at the day
+ * on the left. Adding returns to the search so the next food can follow straight away.
+ */
+export function AddFoodPanel({ date, defaultSlotId, request }: { date: string; defaultSlotId: string; request: DockRequest | null }) {
+  const [slotId, setSlotId] = React.useState(defaultSlotId);
+  const [reset, setReset] = React.useState(0);
+  const [voice, setVoice] = React.useState(false);
+  React.useEffect(() => {
+    if (!request) return;
+    if (request.slotId) setSlotId(request.slotId);
+    setVoice(!!request.voice);
+    setReset((n) => n + 1);
+  }, [request]);
+  const target: AddTarget = { kind: "plan", date, slotId };
+  return (
+    <aside aria-label="Add food" className="flex h-full flex-col border-l border-line bg-surface">
+      <AddFoodBody key={reset} target={target} voice={voice} onSlot={setSlotId}
+        onDone={() => { setVoice(false); setReset((n) => n + 1); }} onLeave={() => {}}
+        Title={PanelTitle} Description={PanelDescription} headerClass="pt-4" />
+    </aside>
+  );
+}
+
+const PanelTitle = ({ className, children }: { className?: string; children?: React.ReactNode }) => <h2 className={cn("text-[17px] font-extrabold", className)}>{children}</h2>;
+const PanelDescription = ({ className, children }: { className?: string; children?: React.ReactNode }) => <p className={cn("text-[13px] font-semibold text-muted", className)}>{children}</p>;
+
+type TextComp = (p: { className?: string; children?: React.ReactNode }) => React.ReactNode;
+
+function AddFoodBody({ target, voice, onDone, onLeave, onSlot, Title, Description, headerClass }: {
+  target: AddTarget; voice?: boolean; onDone: () => void; onLeave: () => void; onSlot?: (id: string) => void;
+  Title: TextComp; Description: TextComp; headerClass?: string;
+}) {
   const [step, setStep] = React.useState<Step>(voice ? { kind: "voice" } : { kind: "list" });
-  const [slotId, setSlotId] = React.useState(target.kind === "plan" ? target.slotId : "");
+  const [ownSlot, setOwnSlot] = React.useState(target.kind === "plan" ? target.slotId : "");
+  const slotId = onSlot && target.kind === "plan" ? target.slotId : ownSlot;
+  const setSlotId = onSlot ?? setOwnSlot;
   const today = useStore((s) => s.today);
   const slots = useQuery<Slot[]>("slots").filter((s) => s.enabled);
   const recipesAllowed = target.kind === "plan";
@@ -79,44 +127,42 @@ export function AddFoodSheet({ target, voice, onClose }: { target: AddTarget; vo
   };
 
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()}>
-      <SheetContent side="bottom" className="md:w-[600px] md:h-[min(760px,86dvh)] h-[92dvh]" aria-describedby={undefined}>
-        <div className="flex items-center gap-2 px-4 pb-2 pt-3 pr-14">
-          {step.kind !== "list" && (
-            <button onClick={() => setStep({ kind: "list" })} aria-label="Back to search" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-line-2">
-              <ArrowLeft className="size-5" />
-            </button>
-          )}
-          <div className="min-w-0 flex-1">
-            <SheetTitle className="truncate">{title}</SheetTitle>
-            <SheetDescription className="truncate">{subtitle}</SheetDescription>
-          </div>
-          {target.kind === "plan" && (
-            <Select value={slotId} onValueChange={setSlotId}>
-              <SelectTrigger size="sm" aria-label="Meal" className="w-[130px]"><SelectValue /></SelectTrigger>
-              <SelectContent>{slots.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
-            </Select>
-          )}
+    <>
+      <div className={cn("flex items-center gap-2 px-4 pb-2 pt-3", headerClass)}>
+        {step.kind !== "list" && (
+          <button onClick={() => setStep({ kind: "list" })} aria-label="Back to search" className="grid size-9 shrink-0 place-items-center rounded-full hover:bg-line-2">
+            <ArrowLeft className="size-5" />
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          <Title className="truncate">{title}</Title>
+          <Description className="truncate">{subtitle}</Description>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col">
-          {step.kind === "list" && (
-            <FoodSearch recipesAllowed={recipesAllowed} onFood={(id) => setStep({ kind: "food", foodId: id })}
-              onRecipe={(id) => setStep({ kind: "recipe", recipeId: id })} onVoice={() => setStep({ kind: "voice" })} onClose={onClose} />
-          )}
-          {step.kind === "food" && (
-            <FoodPortion key={step.foodId} foodId={step.foodId} target={target} date={date}
-              onAdd={(p, eaten) => commit([{ food: p }], eaten) && onClose()} />
-          )}
-          {step.kind === "recipe" && (
-            <RecipePortion key={step.recipeId} recipeId={step.recipeId} date={date} showEaten={target.kind === "plan"}
-              onAdd={(portions, eaten) => commit([{ recipe: { recipeId: step.recipeId, portions } }], eaten) && onClose()} />
-          )}
-          {step.kind === "voice" && (
-            <VoiceEntry target={target} date={date} onAdd={(parts, eaten) => commit(parts.map((food) => ({ food })), eaten) && onClose()} />
-          )}
-        </div>
-      </SheetContent>
-    </Sheet>
+        {target.kind === "plan" && (
+          <Select value={slotId} onValueChange={setSlotId}>
+            <SelectTrigger size="sm" aria-label="Meal" className="w-[130px]"><SelectValue /></SelectTrigger>
+            <SelectContent>{slots.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+          </Select>
+        )}
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col">
+        {step.kind === "list" && (
+          <FoodSearch recipesAllowed={recipesAllowed} onFood={(id) => setStep({ kind: "food", foodId: id })}
+            onRecipe={(id) => setStep({ kind: "recipe", recipeId: id })} onVoice={() => setStep({ kind: "voice" })} onClose={onLeave} />
+        )}
+        {step.kind === "food" && (
+          <FoodPortion key={step.foodId} foodId={step.foodId} target={target} date={date}
+            onAdd={(p, eaten) => commit([{ food: p }], eaten) && onDone()} />
+        )}
+        {step.kind === "recipe" && (
+          <RecipePortion key={step.recipeId} recipeId={step.recipeId} date={date} showEaten={target.kind === "plan"}
+            onAdd={(portions, eaten) => commit([{ recipe: { recipeId: step.recipeId, portions } }], eaten) && onDone()} />
+        )}
+        {step.kind === "voice" && (
+          <VoiceEntry target={target} date={date} onAdd={(parts, eaten) => commit(parts.map((food) => ({ food })), eaten) && onDone()} />
+        )}
+      </div>
+    </>
   );
 }
 
