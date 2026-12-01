@@ -97,8 +97,8 @@ export function Plan() {
           {offDays.length} upcoming {offDays.length === 1 ? "day doesn't" : "days don't"} fit the current calorie zone: {offDays.map((d) => weekday(d.date)).join(", ")}
         </p>
       )}
-      <div className="grid gap-5 @4xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] @4xl:items-start">
-        <div className="flex flex-col gap-3 @4xl:sticky @4xl:top-6">
+      <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-3">
           <DaySummaryCard day={day} />
           <div className="grid grid-cols-3 gap-2">
             <Button variant="outline" onClick={() => setDialog("copy")} disabled={!entryIds.length}><Copy /> Copy day</Button>
