@@ -1,4 +1,5 @@
-# Cloudflare Worker for sync (milestone S3). Tests on every PR that touches worker/; deploys from main.
+# Cloudflare Worker for sync (milestone S3) and the web app it serves (S4). Tests on every PR that touches
+# worker/; deploys from main, with the web app (web/, Compose for the browser) built into worker/public.
 # Needs the repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (decision #52). The Worker's own
 # secret SYNC_KEY is set once in the Cloudflare dashboard and survives deploys (decision #56).
 name: Worker
@@ -6,7 +7,7 @@ name: Worker
 on:
   push:
     branches: [main]
-    paths: ["worker/**", ".github/workflows/worker.yml"]
+    paths: ["worker/**", "web/**", "core-model/**", "gradle/**", ".github/workflows/worker.yml"]
   pull_request:
     paths: ["worker/**", ".github/workflows/worker.yml"]
   workflow_dispatch:
@@ -40,6 +41,16 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm, cache-dependency-path: worker/package-lock.json }
       - run: npm ci
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build the web app into public/
+        working-directory: .
+        run: |
+          ./gradlew --stacktrace :web:wasmJsBrowserDistribution
+          cp -r web/build/dist/wasmJs/productionExecutable/. worker/public/
+          test -f worker/public/index.html && test -f worker/public/setup.html
+          ls -la worker/public
 
       - name: Create the D1 database on the first deploy and put its id into wrangler.toml
         run: |

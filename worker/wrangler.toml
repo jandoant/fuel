@@ -4,7 +4,8 @@ main = "src/index.ts"
 compatibility_date = "2026-08-15"
 workers_dev = true
 
-# The web app (S4) is served from here as static assets; until then a small placeholder page.
+# The web app (S4) is served from here as static assets: the deploy workflow builds web/ into public/;
+# public/setup.html (the sync key setup page) is checked in.
 [assets]
 directory = "public"
 binding = "ASSETS"
