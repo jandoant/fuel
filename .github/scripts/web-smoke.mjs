@@ -134,10 +134,24 @@ const page = await open(1280, 900);
 await page.getByRole("button", { name: "Add to lunch" }).click();
 await page.getByRole("heading", { name: "Add to lunch" }).waitFor();
 await page.getByRole("textbox", { name: "Search" }).fill("bana");
-await page.getByRole("button", { name: /Banana/ }).first().click();
+await page.getByRole("button", { name: /^Banana/ }).first().click();
 await page.getByText("Effect on today").waitFor();
 await shot(page, "add-portion");
 await page.getByRole("button", { name: /^Add · / }).click();
+await page.getByRole("textbox", { name: "Search" }).waitFor({ timeout: 3000 });
+// The plus button on a food row opens the quick amount dialog; typing an amount updates the day's effect live.
+await page.getByRole("textbox", { name: "Search" }).fill("skyr");
+await page.getByRole("button", { name: "Quick add Skyr" }).click();
+const quick = page.getByRole("dialog");
+await quick.getByText("Effect on today").waitFor();
+const before = await quick.getByRole("button", { name: /^Add · / }).textContent();
+await quick.getByRole("textbox", { name: "Amount of Skyr" }).fill("3");
+await page.waitForTimeout(400);
+const after = await quick.getByRole("button", { name: /^Add · / }).textContent();
+if (before === after) errors.push(`quick add: amount didn't change the total (${before})`);
+await shot(page, "quick-add");
+await quick.getByRole("button", { name: /^Add · / }).click();
+await quick.waitFor({ state: "detached", timeout: 3000 });
 await page.getByRole("textbox", { name: "Search" }).waitFor({ timeout: 3000 });
 await page.waitForTimeout(1500);
 await page.getByRole("button", { name: "Say what you ate (German)" }).click();
@@ -151,6 +165,13 @@ await page.close();
 const phone = await open(400, 860);
 await phone.getByRole("button", { name: "Add food", exact: true }).click();
 await phone.getByRole("dialog").getByRole("textbox", { name: "Search" }).waitFor();
+// Quick add opens on top of the sheet; Escape closes only the dialog.
+await phone.getByRole("button", { name: "Quick add Skyr" }).click();
+
+await phone.getByRole("dialog").getByText("Effect on today").waitFor();
+await shot(phone, "phone-quick-add");
+await phone.keyboard.press("Escape");
+await phone.getByRole("dialog").getByRole("textbox", { name: "Search" }).waitFor({ timeout: 3000 });
 await phone.keyboard.press("Escape");
 // Scrolled down, the overview panel collapses into the compact calories/macros bar at the top.
 await phone.waitForTimeout(300);

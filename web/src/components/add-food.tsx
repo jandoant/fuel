@@ -405,7 +405,7 @@ function QuickAddDialog({ item, target, date, onAdd, onClose }: {
   const numbers = f ? engine.query<Numbers>("portion", { portions: [portion] }) : null;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent ref={content} className="gap-3.5"
+      <DialogContent ref={content} className="gap-3.5 md:max-w-lg"
         onOpenAutoFocus={(e) => {
           // Land in the amount field with the number selected, so typing replaces it.
           const input = content.current?.querySelector<HTMLInputElement>("input[inputmode=decimal]");
