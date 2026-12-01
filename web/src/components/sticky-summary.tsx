@@ -5,20 +5,26 @@ import type { Line, Summary } from "@/lib/types";
 import { CalorieBar, MACROS, toneText } from "./fuel";
 
 /*
- * Compact calories + macros bar that sticks to the top once the full overview has scrolled out of view
+ * Compact calories + macros bar that sticks to the top as soon as the full overview starts to scroll out of view
  * (Today and the meal plan). Tapping it scrolls back up to the full panel.
  */
 
-/** True once the element has scrolled out of view above the top edge. */
+/** True as soon as the element's top edge has scrolled above the top of the window (it starts to leave the view). */
 export function useScrolledPast<T extends HTMLElement>(): [React.RefObject<T | null>, boolean] {
   const ref = React.useRef<T>(null);
   const [past, setPast] = React.useState(false);
   React.useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.bottom <= 0));
-    io.observe(el);
-    return () => io.disconnect();
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const el = ref.current;
+      if (el) setPast(el.getBoundingClientRect().top < 0);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(check); };
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); cancelAnimationFrame(frame); };
   }, []);
   return [ref, past];
 }
