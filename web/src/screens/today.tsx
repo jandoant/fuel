@@ -9,7 +9,7 @@ import { MealTimeline } from "@/components/entry";
 import { MicrosSection } from "@/components/micros";
 import { Button } from "@/components/ui/button";
 
-/* Today (PRD §7.1, Main.dc.html). Always today, no day switching. Wide screens put the plan beside the numbers. */
+/* Today (PRD §7.1, Main.dc.html). Always today, no day switching. When the left side of the split screen is wide enough, the plan goes beside the numbers. */
 
 export function CaloriesBlock({ day, onClick }: { day: Day; onClick?: () => void }) {
   const cal = day.summary.calories;
@@ -70,8 +70,8 @@ export function Today() {
           </a>
         }
       />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start">
-        <div className="flex flex-col gap-4 lg:sticky lg:top-6">
+      <div className="grid gap-5 @4xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] @4xl:items-start">
+        <div className="flex flex-col gap-4 @4xl:sticky @4xl:top-6">
           <Card className="flex flex-col gap-5">
             <CaloriesBlock day={day} onClick={() => navigate("/energy")} />
             {energy.rate?.fastLossWarning && (

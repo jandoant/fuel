@@ -1,6 +1,6 @@
 // Smoke test for the web app (decision #59): serves the production build with a fake sync API holding six weeks of
 // sample data, opens every screen in headless Chromium at phone, tablet and desktop widths, adds a food through the
-// Add food sheet and checks that the change is pushed. Fails on page errors.
+// docked Add food panel and checks that the change is pushed. Fails on page errors.
 // Usage: node web-smoke.mjs <dist dir> [screenshot dir]
 // Without a screenshot dir, screenshots are printed as base64 between markers so they can be read from a CI log.
 import http from "node:http";
@@ -129,23 +129,30 @@ for (const [label, w, h] of [["phone", 400, 860], ["tablet", 820, 1100], ["deskt
   await page.close();
 }
 
-// Add food: open the sheet from the plan, search, pick, add; the new entry must be pushed to the server.
+// Desktop split screen: "Add food" is docked beside Today. "+" on lunch aims it at lunch; after adding it stays open.
 const page = await open(1280, 900);
 await page.getByRole("button", { name: "Add to lunch" }).click();
+await page.getByRole("heading", { name: "Add to lunch" }).waitFor();
 await page.getByRole("textbox", { name: "Search" }).fill("bana");
 await page.getByRole("button", { name: /Banana/ }).first().click();
 await page.getByText("Effect on today").waitFor();
 await shot(page, "add-portion");
 await page.getByRole("button", { name: /^Add · / }).click();
+await page.getByRole("textbox", { name: "Search" }).waitFor({ timeout: 3000 });
 await page.waitForTimeout(1500);
-await page.getByRole("button", { name: "Add food", exact: true }).click();
 await page.getByRole("button", { name: "Say what you ate (German)" }).click();
 await page.getByRole("textbox", { name: "What you ate" }).fill("200 Gramm Skyr und eine Banane");
 await page.getByRole("button", { name: "Check" }).click();
 await page.waitForTimeout(300);
 await shot(page, "voice-review");
-await page.keyboard.press("Escape");
 await page.close();
+
+// Phone: no split screen, "Add food" opens the bottom sheet.
+const phone = await open(400, 860);
+await phone.getByRole("button", { name: "Add food", exact: true }).click();
+await phone.getByRole("dialog").getByRole("textbox", { name: "Search" }).waitFor();
+await phone.keyboard.press("Escape");
+await phone.close();
 
 const tables = pushed.map((r) => r.tbl);
 console.log("PUSHED", JSON.stringify(tables));
