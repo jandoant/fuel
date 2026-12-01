@@ -82,6 +82,20 @@ async function shot(name) {
 await page.goto("http://localhost:8799/");
 await page.waitForTimeout(6000);
 await shot("plan");
+// Compose draws on a canvas, so interactions click by position (420 px wide layout).
+await page.mouse.click(43, 746); // tick the banana as eaten
+await page.waitForTimeout(1500);
+await shot("ticked");
+await page.mouse.click(210, 520); // + Add to Lunch
+await page.waitForTimeout(1000);
+await shot("add");
+await page.mouse.click(210, 165); // search field
+await page.keyboard.type("skyr");
+await page.waitForTimeout(1000);
+await shot("search");
+await page.mouse.click(276, 84); // "My foods" tab (only visible on the main screens)
+await page.waitForTimeout(800);
+await shot("after");
 console.log("PUSHED", JSON.stringify(pushed.map((r) => r.tbl)));
 console.log("ERRORS", JSON.stringify(errors.slice(0, 20)));
 await browser.close();
