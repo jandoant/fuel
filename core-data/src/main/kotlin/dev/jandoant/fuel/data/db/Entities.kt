@@ -31,6 +31,8 @@ data class FoodEntity(
     val lastUsedAt: Long? = null,
     /** Hidden foods (deleted by the user but still referenced by entries) do not show in lists. */
     val hidden: Boolean = false,
+    /** The user checked the values and marked the food as verified (v4, decision #63). */
+    @ColumnInfo(defaultValue = "0") val verified: Boolean = false,
 )
 
 @Serializable

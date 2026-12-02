@@ -30,7 +30,7 @@ import java.io.File
         GarminEnergyEntity::class, PhaseEntity::class, ModelSnapshotEntity::class, ForecastEntity::class,
         SyncMetaEntity::class, SyncStateEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [AutoMigration(from = 2, to = 3, spec = FuelDatabase.TextIds::class)],
 )
@@ -55,7 +55,7 @@ abstract class FuelDatabase : RoomDatabase() {
             if (!inMemory) keepCopyBeforeTextIds(context)
             val b = if (inMemory) Room.inMemoryDatabaseBuilder(context, FuelDatabase::class.java)
             else Room.databaseBuilder(context, FuelDatabase::class.java, NAME)
-            return b.addMigrations(MIGRATION_1_2).addCallback(TRACK_CHANGES).build()
+            return b.addMigrations(MIGRATION_1_2, MIGRATION_3_4).addCallback(TRACK_CHANGES).build()
         }
 
         const val NAME = "fuel.db"
@@ -87,6 +87,13 @@ abstract class FuelDatabase : RoomDatabase() {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE plan_entry ADD COLUMN estimate INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** v4: foods the user verified themselves (decision #63). */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE food ADD COLUMN verified INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

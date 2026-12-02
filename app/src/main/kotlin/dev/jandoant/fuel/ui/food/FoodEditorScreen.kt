@@ -46,17 +46,17 @@ import kotlinx.coroutines.launch
 class FoodEditorViewModel(private val c: AppContainer, private val route: FoodEditorRoute) : ViewModel() {
     suspend fun load() = if (route.foodId.isNotEmpty()) c.foods.get(route.foodId) else null
 
-    fun save(name: String, brand: String, values: Map<Nutrient, Double>, unitName: String, unitGrams: Double?, onDone: (String) -> Unit) =
+    fun save(name: String, brand: String, values: Map<Nutrient, Double>, unitName: String, unitGrams: Double?, verified: Boolean, onDone: (String) -> Unit) =
         viewModelScope.launch {
             val n = Nutrients(values)
             val id = if (route.foodId.isNotEmpty()) {
-                c.foods.updateCustom(route.foodId, name, brand, n); route.foodId
+                c.foods.updateCustom(route.foodId, name, brand, n, verified); route.foodId
             } else {
                 val units = if (unitGrams != null && unitGrams > 0 && unitName.isNotBlank()) {
                     val step = Amounts.suggestedStep(unitGrams)
                     listOf(UnitDraft("${unitName.trim()} (${Amounts.formatNumber(unitGrams)} g)", unitGrams, step, step, null, true, UnitSource.USER))
                 } else emptyList()
-                val newId = c.foods.createCustom(name, brand, n, units)
+                val newId = c.foods.createCustom(name, brand, n, units, verified)
                 route.barcode?.let { setBarcode(newId, it) }
                 newId
             }
@@ -78,9 +78,10 @@ fun FoodEditorScreen(nav: Navigator, route: FoodEditorRoute) {
     val values = remember { mutableStateMapOf<Nutrient, Double>() }
     var unitName by remember { mutableStateOf("") }
     var unitGrams by remember { mutableStateOf<Double?>(null) }
+    var verified by remember { mutableStateOf(false) }
     val editing = route.foodId.isNotEmpty()
     LaunchedEffect(Unit) {
-        vm.load()?.let { f -> name = f.name; brand = f.brand.orEmpty(); values.putAll(f.sourcePer100g.values) }
+        vm.load()?.let { f -> name = f.name; brand = f.brand.orEmpty(); values.putAll(f.sourcePer100g.values); verified = f.verified }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SubScreenHeader(if (editing) "Edit food" else "New product", nav::back, subtitle = route.barcode?.let { "EAN $it" })
@@ -115,9 +116,10 @@ fun FoodEditorScreen(nav: Navigator, route: FoodEditorRoute) {
                 Text("g", style = FuelType.Small, color = FuelColors.Muted)
             }
         }
+        FuelCard { VerifiedToggle(verified) { verified = it } }
         PrimaryButton(
             if (editing) "Save" else "Create product",
-            { vm.save(name, brand, values.toMap(), unitName, unitGrams) { id -> if (editing) nav.back() else nav.replace(FoodDetailRoute(id)) } },
+            { vm.save(name, brand, values.toMap(), unitName, unitGrams, verified) { id -> if (editing) nav.back() else nav.replace(FoodDetailRoute(id)) } },
             Modifier.fillMaxWidth(),
             enabled = name.isNotBlank() && values.containsKey(Nutrient.ENERGY),
         )

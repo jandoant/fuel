@@ -41,6 +41,11 @@ data class Food(
     val units: List<ServingUnit>,
     val lastUsed: Instant? = null,
     val createdAt: Instant? = null,
+    /**
+     * The user checked the values themselves (against the label or another source) and marked the food as verified
+     * (decision #63). Stays set when they edit the food later, since the change is theirs.
+     */
+    val verified: Boolean = false,
 ) {
     val per100g: Nutrients get() = sourcePer100g.overriddenBy(overrides)
     val defaultUnit: ServingUnit get() = units.firstOrNull { it.isDefault } ?: units.firstOrNull { it.isGrams } ?: units.first()
@@ -55,8 +60,14 @@ data class Food(
     val isEditedByYou: Boolean get() =
         source != FoodSource.CUSTOM && (overrides.values.isNotEmpty() || units.any { it.source == UnitSource.USER })
 
-    /** Values from a curated reference database (built-in basic foods), not crowd-sourced. */
-    val isTrusted: Boolean get() = source == FoodSource.BUILT_IN
+    /**
+     * Values you can rely on: a built-in basic food from a curated reference database, or a food the user verified
+     * themselves (decision #63). Shown with the VERIFIED badge and ranked ahead of unverified foods on a tie.
+     */
+    val isTrusted: Boolean get() = source == FoodSource.BUILT_IN || verified
+
+    /** Built-in foods are verified already; every other food can be marked as verified by the user. */
+    val canBeVerified: Boolean get() = source != FoodSource.BUILT_IN
 
     /** "Created by you" filter on My foods: own foods plus Open Food Facts products the user changed. */
     val createdByYou: Boolean get() = source == FoodSource.CUSTOM || isEditedByYou

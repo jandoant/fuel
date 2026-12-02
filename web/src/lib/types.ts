@@ -40,8 +40,10 @@ export interface Food {
   sourceLabel: string; favourite: boolean; hidden: boolean; editedByYou: boolean; createdByYou: boolean; hasEnergy: boolean;
   missing: string[]; per100: Numbers; defaultUnitId: string; defaultAmount: number; defaultLabel: string; defaultNumbers: Numbers; units: Unit[];
   issues: string[]; macroKcal: number | null;
-  /** Built-in basic food with curated (USDA) values. */
+  /** VERIFIED badge: a built-in basic food with curated (USDA) values, or a food the user verified. */
   trusted: boolean;
+  /** The user checked the values and marked the food as verified (decision #63). */
+  verified: boolean;
 }
 export interface NutrientRow { key: string; label: string; unit: string; per100: number | null; perServing: number | null; overridden: boolean; indent: boolean }
 export interface FoodDetail {
@@ -57,8 +59,10 @@ export interface Recipe {
 export interface ListItem {
   kind: "food" | "recipe"; id: string; name: string; brand: string | null; favourite: boolean; amountLabel: string;
   numbers: Numbers; hasEnergy: boolean; unitId: string | null; amount: number | null; ingredientCount: number; custom: boolean;
-  /** Built-in basic food with curated values: "Verified" badge, ranked above Open Food Facts. */
+  /** "Verified" badge (built-in or verified by the user), ranked ahead of unverified foods and Open Food Facts. */
   trusted: boolean;
+  /** The user marked this food as verified themselves (decision #63). */
+  verified: boolean;
 }
 export interface AmountInfo { amount: number; text: string; label: string; gramsHint: string; grams: number; canInc: boolean; canDec: boolean; numbers: Numbers | null }
 export interface AmountResult { valid: boolean; unitId: string; info: AmountInfo }

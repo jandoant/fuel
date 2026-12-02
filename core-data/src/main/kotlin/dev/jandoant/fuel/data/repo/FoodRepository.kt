@@ -3,7 +3,7 @@ package dev.jandoant.fuel.data.repo
 import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.FoodSource
-import dev.jandoant.fuel.core.domain.FuzzySearch
+import dev.jandoant.fuel.core.domain.LocalFoodSearch
 import dev.jandoant.fuel.core.food.BuiltInFoods
 import dev.jandoant.fuel.core.domain.Portion
 import dev.jandoant.fuel.core.model.Amounts
@@ -36,6 +36,7 @@ fun FoodEntity.toDomain(units: List<ServingUnitEntity>) = Food(
     units = units.sortedBy { it.sortOrder }.map { it.toDomain() }.ifEmpty { listOf(ServingUnit.grams(isDefault = true)) },
     lastUsed = lastUsedAt?.let { kotlin.time.Instant.fromEpochMilliseconds(it) },
     createdAt = kotlin.time.Instant.fromEpochMilliseconds(createdAt),
+    verified = verified,
 )
 
 /** A unit draft before it has an id (creating foods, adding units). */
@@ -76,8 +77,8 @@ class FoodRepository(
     }
 
     /**
-     * Own foods plus Fuel's built-in basic foods (decision #62) in one ranking, best match first; on a tie the user's
-     * own food comes first. A built-in food that was never used is returned as it would be stored ([ensureStored]
+     * Own foods plus Fuel's built-in basic foods (decision #62) in one ranking, best match first; on a tie verified
+     * foods come first ([LocalFoodSearch], decision #63). A built-in food that was never used is returned as it would be stored ([ensureStored]
      * writes its rows when it is added); one the user already has appears once, as their copy.
      */
     suspend fun searchLocal(q: String): List<Food> {
@@ -85,10 +86,8 @@ class FoodRepository(
         val units = dao.unitsFor(list.map { it.id }).groupBy { it.foodId }
         val own = list.map { it.toDomain(units[it.id].orEmpty()) }
         val ownIds = own.map { it.id }.toSet()
-        val builtIn = BuiltInFoods.search(q, limit = 25).filter { it.foodId !in ownIds }
-        val candidates = own.map { it to (BuiltInFoods.byFoodId(it.id)?.searchText ?: it.displayName) } +
-            builtIn.map { it.toFood() to it.searchText }
-        val ranked = FuzzySearch.filter(candidates, q) { it.second }.map { it.first }
+        val builtIn = BuiltInFoods.search(q, limit = 25).filter { it.foodId !in ownIds }.map { it.toFood() }
+        val ranked = LocalFoodSearch.rank(own, builtIn, q) { BuiltInFoods.byFoodId(it.id)?.searchText ?: it.displayName }
         // The SQL LIKE match can find something the word search does not; keep those at the end.
         return ranked + own.filter { f -> ranked.none { it.id == f.id } }
     }
@@ -172,19 +171,27 @@ class FoodRepository(
         get(id)!!
     }
 
-    suspend fun createCustom(name: String, brand: String?, per100g: Nutrients, units: List<UnitDraft>): String = db.tx {
+    suspend fun createCustom(name: String, brand: String?, per100g: Nutrients, units: List<UnitDraft>, verified: Boolean = false): String = db.tx {
         val id = dao.insert(
             FoodEntity(name = name.trim(), brand = brand?.trim()?.ifBlank { null }, source = FoodSource.CUSTOM.name,
-                nutrientsJson = DbJson.encode(per100g), createdAt = now()),
+                nutrientsJson = DbJson.encode(per100g), createdAt = now(), verified = verified),
         )
         val all = (listOf(gramsDraft(isDefault = units.none { it.isDefault })) + units.filter { it.grams != 1.0 || it.name != "g" })
         dao.insertUnits(all.mapIndexed { i, u -> u.toEntity(id, i) })
         id
     }
 
-    suspend fun updateCustom(id: String, name: String, brand: String?, per100g: Nutrients) {
+    /** Saves an own food; [verified] null leaves the flag as it is (a verified food stays verified, decision #63). */
+    suspend fun updateCustom(id: String, name: String, brand: String?, per100g: Nutrients, verified: Boolean? = null) {
         val f = dao.byId(id) ?: return
-        dao.update(f.copy(name = name.trim(), brand = brand?.trim()?.ifBlank { null }, nutrientsJson = DbJson.encode(per100g)))
+        dao.update(f.copy(name = name.trim(), brand = brand?.trim()?.ifBlank { null }, nutrientsJson = DbJson.encode(per100g), verified = verified ?: f.verified))
+    }
+
+    /** The user checked the values and marks the food as verified, or takes it back (decision #63). Not for built-in foods. */
+    suspend fun setVerified(id: String, verified: Boolean) {
+        val f = dao.byId(id) ?: return
+        if (f.source == FoodSource.BUILT_IN.name) return
+        dao.update(f.copy(verified = verified))
     }
 
     /** "Fill in": local override for missing or wrong values. */

@@ -326,13 +326,13 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
     // --- Foods ---------------------------------------------------------------------------------------------------
 
     /** A new own food with the gram unit plus [units]; the first extra unit is the default (as on the phone). */
-    fun createFood(name: String, brand: String?, per100g: Nutrients, units: List<UnitEdit>, now: Long): Change {
+    fun createFood(name: String, brand: String?, per100g: Nutrients, units: List<UnitEdit>, now: Long, verified: Boolean = false): Change {
         if (name.isBlank()) return Change.error("Give the food a name")
         val foodId = Ids.newId(now)
         val food = Draft(Tables.FOOD, foodId, columns(
             "id" to foodId, "name" to name.trim(), "brand" to brand?.trim()?.ifBlank { null }, "barcode" to null,
             "source" to FoodSource.CUSTOM.name, "nutrientsJson" to encodeNutrients(per100g), "overridesJson" to "{}",
-            "favourite" to false, "createdAt" to now, "lastUsedAt" to null, "hidden" to false,
+            "favourite" to false, "createdAt" to now, "lastUsedAt" to null, "hidden" to false, "verified" to verified,
         ))
         val extra = units.filter { it.name.isNotBlank() && it.grams > 0 && !(it.grams == 1.0 && it.name.trim() == "g") }
         val drafts = mutableListOf(food, unitDraft(Ids.newId(now + 1), foodId, "g", 1.0, 10.0, 1.0, 2000.0, extra.isEmpty(), UnitSource.BUILT_IN, 0))
@@ -343,13 +343,24 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
         return Change(drafts, foodId)
     }
 
-    /** Own foods change directly; Open Food Facts values stay as they came and edits become local overrides. */
-    fun updateFood(foodId: String, name: String, brand: String?, per100g: Nutrients): Change {
+    /**
+     * Own foods change directly; Open Food Facts values stay as they came and edits become local overrides.
+     * [verified] null leaves the flag as it is: a verified food stays verified when edited (decision #63).
+     */
+    fun updateFood(foodId: String, name: String, brand: String?, per100g: Nutrients, verified: Boolean? = null): Change {
         val r = liveRow(Tables.FOOD, foodId) ?: return Change.error("Unknown food")
         val custom = r.data.str("source") == FoodSource.CUSTOM.name
-        val data = if (custom) r.data.with("name" to name.trim().ifBlank { r.data.str("name") }, "brand" to brand?.trim()?.ifBlank { null }, "nutrientsJson" to encodeNutrients(per100g))
+        var data = if (custom) r.data.with("name" to name.trim().ifBlank { r.data.str("name") }, "brand" to brand?.trim()?.ifBlank { null }, "nutrientsJson" to encodeNutrients(per100g))
         else r.data.with("overridesJson" to encodeNutrients(diff(decodeNutrients(r.data.str("nutrientsJson")), per100g)))
+        if (verified != null && r.data.str("source") != FoodSource.BUILT_IN.name) data = data.with("verified" to verified)
         return Change(listOf(Draft(Tables.FOOD, foodId, data)), foodId)
+    }
+
+    /** The user checked the values and marks the food as verified, or takes it back (decision #63). */
+    fun setVerified(foodId: String, verified: Boolean): Change {
+        val r = liveRow(Tables.FOOD, foodId) ?: return Change.error("Unknown food")
+        if (r.data.str("source") == FoodSource.BUILT_IN.name) return Change.error("Built-in foods are verified already")
+        return Change(listOf(Draft(Tables.FOOD, foodId, r.data.with("verified" to verified))), foodId)
     }
 
     fun setFavourite(foodId: String, favourite: Boolean): Change {
@@ -422,7 +433,7 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
         val drafts = mutableListOf(Draft(Tables.FOOD, foodId, columns(
             "id" to foodId, "name" to p.name, "brand" to p.brand, "barcode" to p.barcode, "source" to FoodSource.OPEN_FOOD_FACTS.name,
             "nutrientsJson" to encodeNutrients(p.per100g), "overridesJson" to "{}", "favourite" to false, "createdAt" to now,
-            "lastUsedAt" to null, "hidden" to false,
+            "lastUsedAt" to null, "hidden" to false, "verified" to false,
         )))
         drafts += unitDraft(Ids.newId(now + 1), foodId, "g", 1.0, 10.0, 1.0, 2000.0, p.servingGrams == null, UnitSource.BUILT_IN, 0)
         var order = 1
@@ -450,7 +461,7 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
         val food = Draft(Tables.FOOD, foodId, columns(
             "id" to foodId, "name" to b.name, "brand" to null, "barcode" to null, "source" to FoodSource.BUILT_IN.name,
             "nutrientsJson" to encodeNutrients(b.per100g), "overridesJson" to "{}", "favourite" to false, "createdAt" to now,
-            "lastUsedAt" to null, "hidden" to false,
+            "lastUsedAt" to null, "hidden" to false, "verified" to false,
         ))
         return listOf(food) + b.units.mapIndexed { i, u ->
             unitDraft(u.id, foodId, u.name, u.grams, u.step, u.min, u.max, u.isDefault, u.source, i)
@@ -587,6 +598,7 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
                     .ifEmpty { listOf(ServingUnit.grams(isDefault = true)) },
                 lastUsed = d.long("lastUsedAt")?.let { Instant.fromEpochMilliseconds(it) },
                 createdAt = d.long("createdAt")?.let { Instant.fromEpochMilliseconds(it) },
+                verified = d.bool("verified"),
             )
         }
 
