@@ -382,7 +382,8 @@ class Engine {
         "deleteEntries" -> db.deleteEntries(a.strings("entryIds"))
         "snapshotEntries" -> db.snapshotEntries(a.strings("entryIds"))
         "moveEntry" -> db.moveEntry(a.str("entryId")!!, a.date("date")!!, a.str("slotId")!!, now)
-        "copyEntries" -> db.copyEntries(a.strings("entryIds"), a.date("toDate")!!, a.str("toSlot"), now)
+        "copyEntries" -> db.copyEntries(a.strings("entryIds"), a.date("toDate")!!, a.str("toSlot"), now,
+            portions = a["portions"]?.let { a.portions("portions") }, eaten = a.bool("eaten") ?: false)
         "saveEntryToTemplate" -> db.saveEntryToTemplate(a.str("entryId")!!, now)
         "createFood" -> db.createFood(a.str("name").orEmpty(), a.str("brand"), a.nutrients("per100"), a.units("units"), now, a.bool("verified") ?: false)
         "updateFood" -> db.updateFood(a.str("foodId")!!, a.str("name").orEmpty(), a.str("brand"), a.nutrients("per100"), a.bool("verified"))

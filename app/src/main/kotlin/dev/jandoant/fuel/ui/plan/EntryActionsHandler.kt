@@ -78,10 +78,12 @@ class EntryActionsHandler(
 
     /**
      * Copies are new planned (not eaten) entries with their own ingredient copies, so nothing reaches Health
-     * Connect until they are ticked. Undo deletes the copies.
+     * Connect until they are ticked. Undo deletes the copies. A single entry goes to the copy preview instead
+     * ([openCopyPreview]: the add sheet for that day and meal with the amounts prefilled, decision #65).
      */
-    fun confirmTransfer(request: TransferRequest, date: LocalDate, slotId: String, today: LocalDate) {
+    fun confirmTransfer(request: TransferRequest, date: LocalDate, slotId: String, today: LocalDate, openCopyPreview: (PlanEntry, LocalDate, String) -> Unit) {
         transfer.value = null
+        if (request.copy && request.entries.size == 1) { openCopyPreview(request.entries.single(), date, slotId); return }
         scope.launch {
             if (request.copy) {
                 val ids = plan.copy(request.entries, date, slotId)

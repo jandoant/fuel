@@ -150,7 +150,8 @@ fun CalendarScreen(nav: Navigator) {
             IconButton44(FuelIcons.FORWARD, if (s.month) "Next month" else "Next week", { vm.shift(1) })
         }
         if (s.month) MonthGrid(s) { vm.selected.value = it } else WeekBars(s) { vm.selected.value = it }
-        DayDetails(s, vm)
+        // "+ Today" on one entry opens the copy preview for today (decision #65).
+        DayDetails(s, vm) { e -> nav.go(dev.jandoant.fuel.ui.nav.AddFoodRoute(dev.jandoant.fuel.ui.nav.AddTarget.PLAN, s.today.toEpochDay(), e.slotId, copyEntryId = e.id)) }
     }
 }
 
@@ -269,7 +270,7 @@ private fun MarkLegend(mark: DayMark, label: String) {
 }
 
 @Composable
-private fun DayDetails(s: CalendarUiState, vm: CalendarViewModel) {
+private fun DayDetails(s: CalendarUiState, vm: CalendarViewModel, onCopyOne: (PlanEntry) -> Unit) {
     val day = s.day
     val cal = day.summary.calories
     val showEaten = !s.selected.isAfter(s.today) && day.entries.any { it.eaten }
@@ -309,7 +310,7 @@ private fun DayDetails(s: CalendarUiState, vm: CalendarViewModel) {
                         Row { Text(e.amountText + "  ", style = FuelType.Tiny, color = FuelColors.Muted, maxLines = 1); MacroInline(e.numbers) }
                     }
                     Text("${e.numbers.kcal}", style = FuelType.Small.copy(fontWeight = FontWeight.Bold), color = FuelColors.Ink)
-                    if (s.selected != s.today) TextLink("+ Today", { vm.copy(listOf(e), e.title) }, style = FuelType.Meta, modifier = Modifier.padding(start = 6.dp))
+                    if (s.selected != s.today) TextLink("+ Today", { onCopyOne(e) }, style = FuelType.Meta, modifier = Modifier.padding(start = 6.dp))
                 }
             }
         }

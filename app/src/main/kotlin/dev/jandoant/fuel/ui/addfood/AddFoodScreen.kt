@@ -91,6 +91,7 @@ fun AddFoodScreen(nav: Navigator, route: AddFoodRoute) {
     val sheet by vm.sheet.collectAsStateWithLifecycle()
     val done by vm.done.collectAsStateWithLifecycle()
     val notFound by vm.notFoundBarcode.collectAsStateWithLifecycle()
+    val otherDay by vm.otherDay.collectAsStateWithLifecycle()
     LaunchedEffect(done) { if (done) nav.back() }
     val voiceUi = rememberVoiceUi(vm::onVoice)
     // Opened from the widget's mic: start listening once (not again after rotation or returning to the screen).
@@ -103,16 +104,26 @@ fun AddFoodScreen(nav: Navigator, route: AddFoodRoute) {
             SubScreenHeader("Add food", nav::back, subtitle = s?.destinationText?.let { "Adding to $it" })
             if (query.isBlank()) BarcodeScannerBox(vm::onBarcode)
             SearchField(query, { vm.query.value = it }, onMic = { voiceUi.startOrAsk() })
-            if (query.isBlank()) SegmentedTabs(ListTab.entries.map { it.label }, s?.tab?.ordinal ?: 0, { vm.tab.value = ListTab.entries[it] })
+            // "Other days" (copy from another day, decision #65) only when adding to a meal.
+            val tabs = if (s?.allowRecipes != false) ListTab.entries else ListTab.entries - ListTab.OTHER_DAYS
+            if (query.isBlank()) SegmentedTabs(tabs.map { it.label }, tabs.indexOf(s?.tab ?: ListTab.RECENT).coerceAtLeast(0), { vm.tab.value = tabs[it] })
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (s != null) {
+            if (s != null && s.tab == ListTab.OTHER_DAYS && query.isBlank()) {
+                val od = otherDay
+                item { OtherDayHeader(od?.label.orEmpty(), { vm.shiftCopyFrom(-1) }, { vm.shiftCopyFrom(1) }) }
+                if (od != null && od.entries.isEmpty()) item {
+                    Text("Nothing planned on that day.", style = FuelType.Small, color = FuelColors.Muted, modifier = Modifier.padding(vertical = 8.dp))
+                }
+                if (od != null) items(od.entries, key = { "e${it.id}" }) { e -> CopyFromRow(e, od.slotNames[e.slotId].orEmpty()) { vm.openCopy(e) } }
+            } else if (s != null) {
                 if (s.items.isEmpty() && query.isBlank()) item {
                     Text(
                         when (s.tab) {
                             ListTab.RECENT -> "Foods you add show up here. Scan a barcode or search to start."
                             ListTab.FAVORITES -> "Star foods or recipes to find them here."
                             ListTab.MINE -> "Your own products and recipes show up here."
+                            ListTab.OTHER_DAYS -> ""
                         },
                         style = FuelType.Small, color = FuelColors.Muted, modifier = Modifier.padding(vertical = 8.dp),
                     )
@@ -240,6 +251,41 @@ private fun FoodRow(item: FoodItem, onOpen: () -> Unit, onAdd: () -> Unit) {
     }
 }
 
+/** Day stepper of the "Other days" tab. */
+@Composable
+private fun OtherDayHeader(label: String, onPrev: () -> Unit, onNext: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        dev.jandoant.fuel.ui.components.IconButton44(FuelIcons.BACK, "Previous day", onPrev)
+        Text(label.replaceFirstChar { it.uppercase() }, style = FuelType.BodyStrong, color = FuelColors.Ink, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        dev.jandoant.fuel.ui.components.IconButton44(FuelIcons.FORWARD, "Next day", onNext)
+    }
+}
+
+/** A planned entry of another day; tapping it opens the copy preview for this meal. */
+@Composable
+private fun CopyFromRow(entry: dev.jandoant.fuel.core.domain.PlanEntry, slotName: String, onCopy: () -> Unit) {
+    val numbers = entry.numbers
+    Row(
+        Modifier.fillMaxWidth().clip(FuelShapes.Item).background(FuelColors.Surface, FuelShapes.Item).border(1.dp, FuelColors.CardBorder, FuelShapes.Item)
+            .clickable(role = Role.Button, onClickLabel = "Copy here", onClick = onCopy).padding(start = 10.dp, top = 9.dp, bottom = 9.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FoodKindTile(entry.isRecipe)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(entry.title, style = FuelType.Body, color = FuelColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val amount = if (entry.isRecipe) "${entry.portions.size} ingr." else entry.portions.firstOrNull()?.label.orEmpty()
+            Text("$slotName · $amount${if (entry.eaten) " · eaten" else ""}", style = FuelType.Meta, color = FuelColors.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("${numbers.kcal} kcal", style = FuelType.Small, color = FuelColors.Ink)
+        Box(Modifier.padding(horizontal = 4.dp).size(44.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp).background(FuelColors.AccentBg, CircleShape), contentAlignment = Alignment.Center) {
+                FuelIcon(FuelIcons.PLUS, null, FuelColors.AccentText, size = 16.dp, strokeWidth = 2.5f)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddSheetView(vm: AddFoodViewModel, s: AddFoodUiState, onFillIn: (String) -> Unit) {
@@ -264,7 +310,7 @@ private fun AddSheetView(vm: AddFoodViewModel, s: AddFoodUiState, onFillIn: (Str
                 Column(Modifier.weight(1f)) {
                     Text(sh.title, style = FuelType.Number.copy(fontWeight = FontWeight.Bold), color = FuelColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        buildAnnotatedString { append("Adding to "); withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = FuelColors.Ink)) { append(s.destinationText) } },
+                        buildAnnotatedString { append(if (sh.copyOf != null) "Copying to " else "Adding to "); withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = FuelColors.Ink)) { append(s.destinationText) } },
                         style = FuelType.Meta, color = FuelColors.Muted,
                     )
                 }

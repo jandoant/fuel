@@ -158,7 +158,7 @@ fun TodayScreen(nav: Navigator) {
                 )
             }
     }
-    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) }, vm.actions::dismissTransfer) }
+    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) { e, day, sl -> nav.go(AddFoodRoute(AddTarget.PLAN, day.toEpochDay(), sl, copyEntryId = e.id)) } }, vm.actions::dismissTransfer) }
 }
 
 @Composable

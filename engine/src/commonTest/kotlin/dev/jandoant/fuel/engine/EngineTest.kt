@@ -71,6 +71,28 @@ class EngineTest {
     }
 
     @Test
+    fun copyPreviewCopiesOneEntryWithChangedAmounts() {
+        val e = engine()
+        val skyr = e.skyr()
+        val g = e.db.catalog.getValue(skyr).gramUnit.id
+        val src = e.write(e.mutate("addSingle", args("date" to "2026-11-30", "slotId" to "breakfast", "foodId" to skyr, "unitId" to g, "amount" to 250.0), clock)).id!!
+        val portions = JsonArray(listOf(buildJsonObject { put("foodId", skyr); put("unitId", g); put("amount", 300) }))
+        val c = e.write(e.mutate("copyEntries", args("entryIds" to JsonArray(listOf(JsonPrimitive(src))), "toDate" to "2026-12-01", "toSlot" to "lunch",
+            "portions" to portions, "eaten" to true), clock))
+        val copy = e.day(today).sections.first { it.slot.id == "lunch" }.entries.single()
+        assertEquals(c.id, copy.id)
+        assertEquals(300.0, copy.portions.single().amount)
+        assertTrue(copy.eaten)
+        // The source keeps its own amount.
+        assertEquals(250.0, e.day(today.minusDays(1)).sections.first { it.slot.id == "breakfast" }.entries.single().portions.single().amount)
+        // Without portions a copy keeps the amounts and is planned, not eaten.
+        e.write(e.mutate("copyEntries", args("entryIds" to JsonArray(listOf(JsonPrimitive(src))), "toDate" to "2026-12-01", "eaten" to true), clock))
+        val plain = e.day(today).sections.first { it.slot.id == "breakfast" }.entries.single()
+        assertEquals(250.0, plain.portions.single().amount)
+        assertEquals(false, plain.eaten)
+    }
+
+    @Test
     fun recipeIsPlannedAsAnIndependentCopy() {
         val e = engine()
         val skyr = e.skyr()

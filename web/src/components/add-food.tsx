@@ -1,17 +1,18 @@
 import * as React from "react";
-import { ArrowLeft, Barcode, Check, ChevronDown, Globe, Heart, Loader2, Mic, MicOff, Plus, Search, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, Barcode, Check, ChevronDown, ChevronLeft, ChevronRight, Globe, Heart, Loader2, Mic, MicOff, Plus, Search, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { engine } from "@/lib/engine";
 import { store, useQuery, useStore } from "@/lib/store";
 import { navigate } from "@/lib/router";
-import { fmt, relativeDay, signed } from "@/lib/format";
+import { addDays, fmt, relativeDay, signed } from "@/lib/format";
 import { offProduct, offSearch } from "@/lib/off";
 import { useVoice } from "@/lib/voice";
-import type { Food, FoodDetail, ListItem, Numbers, OffItem, PortionDraft, Recipe, SettingsView, Slot, Summary, VoiceItem } from "@/lib/types";
+import type { Day, Entry, Food, FoodDetail, ListItem, Numbers, OffItem, PortionDraft, Recipe, SettingsView, Slot, Summary, VoiceItem } from "@/lib/types";
 import { MACROS, MacroText, StatusChip } from "./fuel";
 import { AmountStepper } from "./entry";
 import { ValueIssues } from "./value-check";
+import { CopyPreviewDialog } from "./copy-preview";
 import type { AddTarget } from "./shell-context";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "./ui/sheet";
 import { Button } from "./ui/button";
@@ -39,6 +40,7 @@ const TABS = [
   { id: "mine", label: "My foods" },
   { id: "recipes", label: "Recipes" },
   { id: "all", label: "All" },
+  { id: "days", label: "Other days" },
 ] as const;
 
 export function AddFoodSheet({ target, voice, onClose }: { target: AddTarget; voice?: boolean; onClose: () => void }) {
@@ -90,6 +92,8 @@ function AddFoodBody({ target, voice, onDone, onLeave, onSlot, Title, Descriptio
 }) {
   const [step, setStep] = React.useState<Step>(voice ? { kind: "voice" } : { kind: "list" });
   const [quick, setQuick] = React.useState<ListItem | null>(null);
+  // "Other days" tab: an entry of another day to copy into this meal (decision #65).
+  const [copyFrom, setCopyFrom] = React.useState<Entry | null>(null);
   const [ownSlot, setOwnSlot] = React.useState(target.kind === "plan" ? target.slotId : "");
   const slotId = onSlot && target.kind === "plan" ? target.slotId : ownSlot;
   const setSlotId = onSlot ?? setOwnSlot;
@@ -155,7 +159,10 @@ function AddFoodBody({ target, voice, onDone, onLeave, onSlot, Title, Descriptio
         {step.kind === "list" && (
           <FoodSearch recipesAllowed={recipesAllowed} onFood={(id) => setStep({ kind: "food", foodId: id })}
             onRecipe={(id) => setStep({ kind: "recipe", recipeId: id })} onVoice={() => setStep({ kind: "voice" })} onClose={onLeave}
-            onQuickAdd={setQuick} />
+            onQuickAdd={setQuick} date={date} onCopyEntry={setCopyFrom} />
+        )}
+        {copyFrom && target.kind === "plan" && (
+          <CopyPreviewDialog key={copyFrom.id} entry={copyFrom} toDate={date} toSlot={slotId} onClose={() => setCopyFrom(null)} onDone={onDone} />
         )}
         {quick && (
           <QuickAddDialog key={quick.id} item={quick} target={target} date={date} onClose={() => setQuick(null)}
@@ -180,9 +187,9 @@ function AddFoodBody({ target, voice, onDone, onLeave, onSlot, Title, Descriptio
 
 /* ---------- search ---------- */
 
-function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose, onQuickAdd }: {
+function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose, onQuickAdd, date, onCopyEntry }: {
   recipesAllowed: boolean; onFood: (id: string) => void; onRecipe: (id: string) => void; onVoice: () => void; onClose: () => void;
-  onQuickAdd: (it: ListItem) => void;
+  onQuickAdd: (it: ListItem) => void; date: string; onCopyEntry: (e: Entry) => void;
 }) {
   const [q, setQ] = React.useState("");
   const [tab, setTab] = React.useState<string>("recent");
@@ -193,7 +200,9 @@ function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose, onQuic
   const [offBusy, setOffBusy] = React.useState(false);
   const [offError, setOffError] = React.useState<string | null>(null);
   const isBarcode = /^\d{8,14}$/.test(q.trim());
-  const tabs = TABS.filter((t) => recipesAllowed || t.id !== "recipes");
+  // Recipes and "Other days" only when adding to a meal of the plan.
+  const tabs = TABS.filter((t) => recipesAllowed || (t.id !== "recipes" && t.id !== "days"));
+  const otherDays = tab === "days" && !q;
 
   React.useEffect(() => { setOff(null); setOffError(null); setShowHidden(false); }, [q]);
 
@@ -246,9 +255,10 @@ function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose, onQuic
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-        {items.map((it) => <ItemRow key={`${it.kind}-${it.id}`} it={it} onClick={() => (it.kind === "recipe" ? onRecipe(it.id) : onFood(it.id))}
+        {otherDays && <OtherDays targetDate={date} onPick={onCopyEntry} />}
+        {!otherDays && items.map((it) => <ItemRow key={`${it.kind}-${it.id}`} it={it} onClick={() => (it.kind === "recipe" ? onRecipe(it.id) : onFood(it.id))}
           onQuickAdd={() => onQuickAdd(it)} />)}
-        {!items.length && !q && (
+        {!otherDays && !items.length && !q && (
           <p className="px-3 py-8 text-center text-[13px] font-semibold text-muted">
             {tab === "favorites" ? "No favourites yet. Tap the heart on a food to keep it here." : tab === "recent" ? "Nothing added yet. Search for a food, or look it up on Open Food Facts." : "Nothing here yet."}
           </p>
@@ -289,6 +299,45 @@ function FoodSearch({ recipesAllowed, onFood, onRecipe, onVoice, onClose, onQuic
         {recipesAllowed && <Button variant="ghost" size="sm" className="text-recipe" onClick={() => { onClose(); navigate("/recipes/new"); }}><Plus /> Create recipe</Button>}
       </div>
     </>
+  );
+}
+
+/** "Other days": the entries of one day (yesterday of the target day first); tapping one opens the copy preview. */
+function OtherDays({ targetDate, onPick }: { targetDate: string; onPick: (e: Entry) => void }) {
+  const [day, setDay] = React.useState(() => addDays(targetDate, -1));
+  const today = useStore((s) => s.today);
+  const d = useQuery<Day>("day", { date: day });
+  const sections = d.sections.filter((s) => s.entries.length);
+  return (
+    <div className="flex flex-col">
+      <div className="flex items-center gap-1 px-1 pb-1">
+        <Button variant="ghost" size="icon" aria-label="Previous day" onClick={() => setDay(addDays(day, -1))}><ChevronLeft /></Button>
+        <span className="flex-1 text-center text-[14px] font-extrabold">{relativeDay(day, today)}</span>
+        <Button variant="ghost" size="icon" aria-label="Next day" onClick={() => setDay(addDays(day, 1))}><ChevronRight /></Button>
+      </div>
+      {!sections.length && <p className="px-3 py-8 text-center text-[13px] font-semibold text-muted">Nothing planned on that day.</p>}
+      {sections.map((s) => (
+        <div key={s.slot.id} className="flex flex-col">
+          <div className="px-3 pt-2 text-[11px] font-extrabold uppercase tracking-wide text-subtle">{s.slot.name}</div>
+          {s.entries.map((e) => (
+            <button key={e.id} onClick={() => onPick(e)} aria-label={`Copy ${e.title} here`}
+              className="flex w-full items-center gap-3 rounded-[14px] px-2.5 py-2.5 text-left hover:bg-bg">
+              <span className={cn("grid size-9 shrink-0 place-items-center rounded-[11px] text-[13px] font-extrabold", e.kind === "RECIPE" ? "bg-recipe-bg text-recipe" : "bg-accent-bg text-accent-text")}>
+                {e.kind === "RECIPE" ? "R" : <Plus className="size-5" strokeWidth={2.75} />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14px] font-bold">{e.title}</span>
+                <span className="block truncate text-[11px] font-semibold text-muted">{e.amountText}{e.eaten ? " · eaten" : ""}</span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end">
+                <span className="text-[13px] font-extrabold tnum">{fmt(e.numbers.kcal)} kcal</span>
+                <MacroText n={e.numbers} className="text-[10px]" />
+              </span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -376,7 +425,7 @@ function OffRow({ it, onClick }: { it: OffItem; onClick: () => void }) {
 
 /* ---------- portion ---------- */
 
-function EatenSwitch({ eaten, setEaten }: { eaten: boolean; setEaten: (v: boolean) => void }) {
+export function EatenSwitch({ eaten, setEaten }: { eaten: boolean; setEaten: (v: boolean) => void }) {
   return (
     <label className="flex items-center justify-between gap-3 rounded-[14px] bg-bg px-3 py-2.5">
       <span>
@@ -543,7 +592,7 @@ function RecipePortion({ recipeId, date, showEaten, onAdd }: { recipeId: string;
 }
 
 /** "Effect on the day": calories and macros before → after, with the status the day would get. */
-function Effect({ date, portions }: { date: string; portions: PortionDraft[] }) {
+export function Effect({ date, portions }: { date: string; portions: PortionDraft[] }) {
   const today = useStore((s) => s.today);
   const version = useStore((s) => s.version);
   const e = React.useMemo(() => engine.query<{ before: Summary; after: Summary; added: Numbers }>("effect", { date, portions }), [date, JSON.stringify(portions), version]);

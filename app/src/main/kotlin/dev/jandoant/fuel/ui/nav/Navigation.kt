@@ -114,7 +114,8 @@ enum class AddTarget { PLAN, ENTRY, RECIPE }
 
 /**
  * [voice] starts voice entry on open and [foodId] opens that food's portion sheet (both used by the home screen
- * widget); the user still confirms before anything is added.
+ * widget); [copyEntryId] opens the copy preview for that planned entry ("Copy" on an entry, decision #65). The user
+ * still confirms before anything is added.
  */
 @Serializable data class AddFoodRoute(
     val target: AddTarget = AddTarget.PLAN,
@@ -123,6 +124,7 @@ enum class AddTarget { PLAN, ENTRY, RECIPE }
     val targetId: String = "",
     val voice: Boolean = false,
     val foodId: String = "",
+    val copyEntryId: String = "",
 )
 @Serializable data class FoodDetailRoute(val foodId: String)
 @Serializable data class FoodEditorRoute(val foodId: String = "", val barcode: String? = null, val name: String? = null)
