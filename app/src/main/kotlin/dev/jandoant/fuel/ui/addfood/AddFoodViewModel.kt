@@ -224,21 +224,6 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
 
     fun close() { sheet.value = null }
 
-    /** Recent tab "+ 250 g": plans the food at its last amount in one tap, with Undo, and stays on the screen. */
-    val canQuickAdd: Boolean get() = route.target == AddTarget.PLAN
-
-    fun quickAdd(item: FoodItem.Single) {
-        val p = item.last ?: return
-        if (!canQuickAdd || busy.value) return
-        viewModelScope.launch {
-            busy.value = true
-            c.foods.ensureStored(listOf(item.food))
-            val id = c.plan.addSingle(LocalDate.ofEpochDay(route.date), route.slotId, PortionDraft(item.food.id, p.unit.id, p.amount))
-            busy.value = false
-            c.messages.show("Added ${item.food.name} · ${p.label} to ${destination.value}", "Undo") { c.plan.deleteEntry(id) }
-        }
-    }
-
     /** Food details need a stored food: a built-in food is stored first (decision #62). */
     fun openDetail(food: Food, go: (String) -> Unit) {
         viewModelScope.launch {

@@ -57,6 +57,8 @@ object FuelColors {
     val Warning = Color(0xFFC2410C)
     val WarningText = Color(0xFF9A3412)
     val WarningBg = Color(0xFFFFEDE3)
+    /** Text of snackbars that offer Undo, on the dark snackbar (decision #64). */
+    val SnackbarUndo = Color(0xFFFFD166)
     val Danger = Color(0xFFB42318)
     val DangerBg = Color(0xFFFDE8E6)
     val Scrim = Color(0x6B17191B)
