@@ -23,7 +23,7 @@ object BackupImport {
     private class Spec(val key: String, val tbl: String, val idOf: (JsonObject) -> String?, val refs: List<String>, val defaults: Map<String, Any?> = emptyMap())
 
     private val specs = listOf(
-        Spec("foods", Tables.FOOD, { it.str("id") }, emptyList(), mapOf("overridesJson" to "{}", "hidden" to false, "favourite" to false)),
+        Spec("foods", Tables.FOOD, { it.str("id") }, emptyList(), mapOf("overridesJson" to "{}", "hidden" to false, "favourite" to false, "verified" to false)),
         Spec("units", Tables.UNIT, { it.str("id") }, listOf("foodId")),
         Spec("recipes", Tables.RECIPE, { it.str("id") }, emptyList(), mapOf("tags" to "", "favourite" to false)),
         Spec("recipeIngredients", Tables.RECIPE_INGREDIENT, { it.str("id") }, listOf("recipeId", "foodId", "unitId")),

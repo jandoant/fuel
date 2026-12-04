@@ -2,6 +2,7 @@ package dev.jandoant.fuel.engine
 
 import dev.jandoant.fuel.core.domain.Food
 import dev.jandoant.fuel.core.domain.FuzzySearch
+import dev.jandoant.fuel.core.domain.LocalFoodSearch
 import dev.jandoant.fuel.core.food.BuiltInFoods
 import dev.jandoant.fuel.core.domain.MealSlot
 import dev.jandoant.fuel.core.domain.OffRanking
@@ -232,16 +233,14 @@ class Engine {
     }
 
     /**
-     * Own foods and built-in basic foods (decision #62) in one ranking, best match first; on a tie the user's own
-     * food comes first. Built-in foods the user already has (stored and visible) appear once, as their own copy.
+     * Own foods and built-in basic foods (decision #62) in one ranking, best match first; on a tie verified foods
+     * come first ([LocalFoodSearch], decision #63). Built-in foods the user already has (stored and visible) appear
+     * once, as their own copy.
      */
     private fun searchFoods(q: String): List<Food> {
         val own = db.visibleFoods
-        val builtIn = BuiltInFoods.all.filter { !db.isStoredVisible(it.foodId) }
-        val ownText = own.associate { it.id to (BuiltInFoods.byFoodId(it.id)?.searchText ?: it.displayName) }
-        val candidates: List<Pair<Food, String>> = own.map { it to ownText.getValue(it.id) } +
-            builtIn.map { db.catalog[it.foodId]!! to it.searchText }
-        return FuzzySearch.filter(candidates, q) { it.second }.map { it.first }
+        val builtIn = BuiltInFoods.all.filter { !db.isStoredVisible(it.foodId) }.map { db.catalog[it.foodId]!! }
+        return LocalFoodSearch.rank(own, builtIn, q) { BuiltInFoods.byFoodId(it.id)?.searchText ?: it.displayName }
     }
 
     private fun amount(a: JsonObject): JsonElement {
@@ -385,8 +384,9 @@ class Engine {
         "moveEntry" -> db.moveEntry(a.str("entryId")!!, a.date("date")!!, a.str("slotId")!!, now)
         "copyEntries" -> db.copyEntries(a.strings("entryIds"), a.date("toDate")!!, a.str("toSlot"), now)
         "saveEntryToTemplate" -> db.saveEntryToTemplate(a.str("entryId")!!, now)
-        "createFood" -> db.createFood(a.str("name").orEmpty(), a.str("brand"), a.nutrients("per100"), a.units("units"), now)
-        "updateFood" -> db.updateFood(a.str("foodId")!!, a.str("name").orEmpty(), a.str("brand"), a.nutrients("per100"))
+        "createFood" -> db.createFood(a.str("name").orEmpty(), a.str("brand"), a.nutrients("per100"), a.units("units"), now, a.bool("verified") ?: false)
+        "updateFood" -> db.updateFood(a.str("foodId")!!, a.str("name").orEmpty(), a.str("brand"), a.nutrients("per100"), a.bool("verified"))
+        "setVerified" -> db.setVerified(a.str("foodId")!!, a.bool("verified")!!)
         "setFavourite" -> db.setFavourite(a.str("foodId")!!, a.bool("favourite")!!)
         "hideFood" -> db.hideFood(a.str("foodId")!!)
         "addUnit" -> db.addUnit(a.str("foodId")!!, a.str("name").orEmpty(), a.dbl("grams") ?: 0.0, now)

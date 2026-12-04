@@ -313,7 +313,7 @@ function ItemRow({ it, onClick, onQuickAdd }: { it: ListItem; onClick: () => voi
           <span className="truncate text-[14px] font-bold">{it.name}</span>
           {it.favourite && <Heart className="size-3 shrink-0 fill-danger text-danger" />}
           {it.kind === "recipe" && <Badge variant="recipe">RECIPE</Badge>}
-          {it.trusted && <VerifiedBadge />}
+          {it.trusted && <VerifiedBadge byYou={it.verified} />}
         </span>
         <span className="flex items-baseline gap-2 truncate text-[11px] font-semibold text-muted">
           {it.brand && <span className="truncate">{it.brand}</span>}
@@ -329,9 +329,28 @@ function ItemRow({ it, onClick, onQuickAdd }: { it: ListItem; onClick: () => voi
   );
 }
 
-/** Built-in basic food (decision #62): values from USDA FoodData Central, not crowd-sourced. */
-export function VerifiedBadge() {
-  return <Badge variant="ok" title="Built-in food with USDA FoodData Central values"><ShieldCheck className="size-3" />VERIFIED</Badge>;
+/** Built-in basic food with USDA values (decision #62), or a food the user checked and verified (decision #63). */
+export function VerifiedBadge({ byYou = false }: { byYou?: boolean }) {
+  return (
+    <Badge variant="ok" title={byYou ? "Verified by you: you checked these values" : "Built-in food with USDA FoodData Central values"}>
+      <ShieldCheck className="size-3" />VERIFIED
+    </Badge>
+  );
+}
+
+/** "Mark as verified" (decision #63): the user checked the values against the label or another source. */
+export function VerifiedSwitch({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <span className="min-w-0">
+        <span className="flex items-center gap-1.5 text-[13px] font-bold"><ShieldCheck className="size-4 text-accent-text" />Mark as verified</span>
+        <span className="block text-[11px] font-semibold text-muted">
+          {checked ? "You checked these values. Shown as verified and ranked with the built-in foods." : "Turn on once you've checked the values against the label."}
+        </span>
+      </span>
+      <Switch checked={checked} onCheckedChange={onChange} aria-label="Mark as verified" />
+    </label>
+  );
 }
 
 function OffRow({ it, onClick }: { it: OffItem; onClick: () => void }) {
@@ -388,8 +407,8 @@ function FoodPortion({ foodId, target, date, onAdd, onFix }: {
           <div className="min-w-0 flex-1">
             <div className="text-[18px] font-extrabold leading-tight">{f.name}</div>
             <div className="flex items-center gap-1.5 text-[12px] font-semibold text-muted">
-              {f.trusted && <VerifiedBadge />}
-              <span className="truncate">{[f.brand, f.trusted ? "USDA values" : f.sourceLabel].filter(Boolean).join(" · ")}</span>
+              {f.trusted && <VerifiedBadge byYou={f.verified} />}
+              <span className="truncate">{[f.brand, f.source === "BUILT_IN" ? "USDA values" : f.sourceLabel].filter(Boolean).join(" · ")}</span>
             </div>
           </div>
           <button onClick={() => store.mutate("setFavourite", { foodId, favourite: !f.favourite })} aria-label={f.favourite ? "Remove from favourites" : "Add to favourites"}

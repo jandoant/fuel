@@ -75,6 +75,7 @@ class FoodDetailViewModel(private val c: AppContainer, private val foodId: Strin
     val food = c.foods.observe(foodId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun toggleFavourite() = viewModelScope.launch { food.value?.let { c.foods.setFavourite(it.id, !it.favourite) } }
+    fun setVerified(verified: Boolean) = viewModelScope.launch { c.foods.setVerified(foodId, verified) }
     fun setOverrides(values: Map<Nutrient, Double>) = viewModelScope.launch {
         val f = food.value ?: return@launch
         c.foods.setOverrides(f.id, Nutrients(f.overrides.values + values))
@@ -110,7 +111,8 @@ fun FoodDetailScreen(nav: Navigator, foodId: String) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SourceChip("Source: ${f.source.label}")
             if (f.source == FoodSource.OPEN_FOOD_FACTS) SourceChip("Cached")
-            if (f.isTrusted) SourceChip("Verified · per 100 g edible part, as named")
+            if (f.source == FoodSource.BUILT_IN) SourceChip("Verified · per 100 g edible part, as named")
+            else if (f.verified) SourceChip("Verified by you")
             if (f.overrides.values.isNotEmpty()) SourceChip("Edited locally")
             if (f.favourite) SourceChip("Favorite")
         }
@@ -128,6 +130,7 @@ fun FoodDetailScreen(nav: Navigator, foodId: String) {
             }
         }
         NutritionTable(f, servingGrams, onFillIn = { fillIn = true })
+        if (f.canBeVerified) FuelCard { VerifiedToggle(f.verified, vm::setVerified) }
         UnitsEditor(f, vm, onAdd = { addUnit = true })
         if (f.source == FoodSource.CUSTOM) {
             Text("Remove from my foods", style = FuelType.Meta, color = FuelColors.WarningText, modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { vm.hide(nav::back) }.padding(8.dp))

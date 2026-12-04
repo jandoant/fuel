@@ -225,6 +225,41 @@ class EngineTest {
     }
 
     @Test
+    fun foodsTheUserVerifiedGetTheBadgeRankWithBuiltInFoodsAndStayVerifiedWhenEdited() {
+        val e = engine()
+        val apfel = buildJsonObject { put("ENERGY", 50); put("PROTEIN", 0.3); put("FAT", 0.1); put("CARBS", 11); put("FIBER", 2) }
+        val plain = e.write(e.mutate("createFood", args("name" to "Apfel", "per100" to apfel), clock)).id!!
+        val mine = e.write(e.mutate("createFood", args("name" to "Apfel", "per100" to apfel), clock)).id!!
+        fun hits() = e.query("foods", args("q" to "Apfel")).jsonArray.map { it.jsonObject }
+        fun flag(o: JsonObject, k: String) = o[k]!!.jsonPrimitive.content.toBoolean()
+        assertEquals(false, flag(hits().first { it["id"]!!.jsonPrimitive.content == mine }, "trusted"))
+
+        e.write(e.mutate("setVerified", args("foodId" to mine, "verified" to true), clock))
+        val ranked = hits()
+        val mineHit = ranked.first { it["id"]!!.jsonPrimitive.content == mine }
+        assertTrue(flag(mineHit, "trusted") && flag(mineHit, "verified"))
+        // Verified foods come before unverified own foods with an equally good match.
+        val order = ranked.map { it["id"]!!.jsonPrimitive.content }
+        assertTrue(order.indexOf(mine) < order.indexOf(plain))
+
+        // Editing keeps it verified; the detail says so.
+        e.write(e.mutate("updateFood", args("foodId" to mine, "name" to "Apfel", "per100" to apfel), clock))
+        val food = e.query("food", args("id" to mine)).jsonObject["food"]!!.jsonObject
+        assertTrue(flag(food, "verified") && flag(food, "trusted"))
+
+        // It can be taken back, and saved from the editor.
+        e.write(e.mutate("setVerified", args("foodId" to mine, "verified" to false), clock))
+        assertEquals(false, e.db.catalog.getValue(mine).verified)
+        e.write(e.mutate("updateFood", args("foodId" to mine, "name" to "Apfel", "per100" to apfel, "verified" to true), clock))
+        assertTrue(e.db.catalog.getValue(mine).verified)
+        val created = e.write(e.mutate("createFood", args("name" to "Quark", "per100" to apfel, "verified" to true), clock)).id!!
+        assertTrue(e.db.catalog.getValue(created).isTrusted)
+
+        // Built-in foods are verified already.
+        assertNotNull(e.mutate("setVerified", args("foodId" to "builtin-apple", "verified" to false), clock).error)
+    }
+
+    @Test
     fun voiceFindsBuiltInFoods() {
         val e = engine()
         val r = e.query("voice", args("text" to "200 Gramm Banane")).jsonArray.single().jsonObject

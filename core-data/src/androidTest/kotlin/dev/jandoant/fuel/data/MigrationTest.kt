@@ -12,7 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 
-/** v2 → v3 (milestone S2): numbers become legacy text ids everywhere, nothing is lost. */
+/** v2 → v3 (milestone S2): numbers become legacy text ids everywhere, nothing is lost. v3 → v4: verified foods. */
 @RunWith(AndroidJUnit4::class)
 class MigrationTest {
     private val name = "migration-test.db"
@@ -55,6 +55,16 @@ class MigrationTest {
             DbJson.decodeKeys(one("SELECT templateSnapshotJson FROM plan_entry").single()!!),
         )
         assertEquals(listOf("0"), one("SELECT COUNT(*) FROM pragma_foreign_key_check"))
+        db.close()
+    }
+
+    @Test fun verifiedFlagStartsOffForExistingFoods() {
+        helper.createDatabase(name, 3).apply {
+            execSQL("INSERT INTO food(id, name, source, nutrientsJson, overridesJson, favourite, createdAt, hidden) VALUES ('a', 'Skyr', 'CUSTOM', '{}', '{}', 0, 1, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(name, 4, true, FuelDatabase.MIGRATION_3_4)
+        db.query("SELECT verified FROM food WHERE id = 'a'").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
         db.close()
     }
 }

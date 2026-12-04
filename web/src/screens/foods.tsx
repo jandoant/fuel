@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ValueIssues } from "@/components/value-check";
+import { VerifiedBadge, VerifiedSwitch } from "@/components/add-food";
 
 /* My foods (PRD §7.12), food detail with serving units, and the food editor (new product or own values). */
 
@@ -53,7 +54,7 @@ export function FoodsScreen() {
             <button key={it.id} onClick={() => navigate(`/foods/${it.id}`)} className="flex items-center gap-3 rounded-[14px] px-2.5 py-2.5 text-left hover:bg-bg">
               <span className="grid size-9 shrink-0 place-items-center rounded-[11px] bg-bg text-[13px] font-extrabold text-muted">{it.name.slice(0, 1).toUpperCase()}</span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1.5"><span className="truncate text-[14px] font-bold">{it.name}</span>{it.favourite && <Heart className="size-3 shrink-0 fill-danger text-danger" />}{it.custom && <Badge variant="outline">own</Badge>}</span>
+                <span className="flex items-center gap-1.5"><span className="truncate text-[14px] font-bold">{it.name}</span>{it.favourite && <Heart className="size-3 shrink-0 fill-danger text-danger" />}{it.trusted && <VerifiedBadge byYou={it.verified} />}{it.custom && <Badge variant="outline">own</Badge>}</span>
                 <span className="block truncate text-[11px] font-semibold text-muted">{[it.brand, it.amountLabel].filter(Boolean).join(" · ")}</span>
               </span>
               <span className="flex shrink-0 flex-col items-end">
@@ -77,7 +78,7 @@ export function FoodDetailScreen({ id }: { id: string }) {
   const twoCols = d.servingLabel !== "100 g";
   return (
     <Page wide>
-      <ScreenHeader title={f.name} subtitle={[f.brand, f.trusted ? "Verified · USDA values" : f.sourceLabel, f.barcode].filter(Boolean).join(" · ")} backTo="/foods"
+      <ScreenHeader title={f.name} subtitle={[f.brand, f.source === "BUILT_IN" ? "Verified · USDA values" : f.sourceLabel, f.verified ? "Verified by you" : null, f.barcode].filter(Boolean).join(" · ")} backTo="/foods"
         right={<>
           <Button variant="ghost" size="icon" aria-label={f.favourite ? "Remove from favourites" : "Add to favourites"} onClick={() => mutate("setFavourite", { foodId: id, favourite: !f.favourite })}>
             <Heart className={f.favourite ? "fill-danger text-danger" : ""} />
@@ -104,6 +105,9 @@ export function FoodDetailScreen({ id }: { id: string }) {
           {d.sourceNote && <p className="mt-3 text-[11px] font-medium text-subtle">Per 100 g of the edible part, in the state the name says. Source: {d.sourceNote}. Values you change are kept as your own and override the source.</p>}
         </Card>
         <div className="flex flex-col gap-4">
+          {f.source !== "BUILT_IN" && (
+            <Card><VerifiedSwitch checked={f.verified} onChange={(v) => mutate("setVerified", { foodId: id, verified: v }, v ? "Marked as verified" : "No longer verified")} /></Card>
+          )}
           <Card className="flex flex-col gap-1">
             <div className="mb-1 flex items-center justify-between">
               <h2 className="text-[15px] font-extrabold">Serving sizes</h2>
@@ -191,6 +195,8 @@ export function FoodEditor({ id }: { id?: string }) {
   const [unitName, setUnitName] = React.useState("");
   const [unitGrams, setUnitGrams] = React.useState("");
   const [more, setMore] = React.useState(editing && NUTRIENTS.some((n) => !n.main && d?.values[n.key] != null));
+  const [verified, setVerified] = React.useState(d?.food.verified ?? false);
+  const canVerify = d?.food.source !== "BUILT_IN";
   // Open Food Facts and built-in foods keep their source values; edits become the user's own overrides.
   const isOff = d?.food.source === "OPEN_FOOD_FACTS" || d?.food.source === "BUILT_IN";
   const per100 = Object.fromEntries(Object.entries(vals).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, Number(v.replace(",", "."))]).filter(([, v]) => Number.isFinite(v)));
@@ -198,11 +204,11 @@ export function FoodEditor({ id }: { id?: string }) {
   const check = useQuery<{ issues: string[]; macroKcal: number | null; complete: boolean }>("foodCheck", { per100 });
   const save = () => {
     if (editing) {
-      if (!mutate("updateFood", { foodId: id, name, brand: brand || null, per100 }, "Saved").error) back(`/foods/${id}`);
+      if (!mutate("updateFood", { foodId: id, name, brand: brand || null, per100, ...(canVerify ? { verified } : {}) }, "Saved").error) back(`/foods/${id}`);
     } else {
       const g = Number(unitGrams.replace(",", "."));
       const units = unitName.trim() && g > 0 ? [{ name: unitName, grams: g }] : [];
-      const c = mutate("createFood", { name, brand: brand || null, per100, units }, `${name} created`);
+      const c = mutate("createFood", { name, brand: brand || null, per100, units, verified }, `${name} created`);
       if (c.id) navigate(`/foods/${c.id}`, true);
     }
   };
@@ -250,6 +256,7 @@ export function FoodEditor({ id }: { id?: string }) {
             </div>
           </div>
         )}
+        {canVerify && <VerifiedSwitch checked={verified} onChange={setVerified} />}
         <div className="flex gap-2">
           <Button onClick={save} disabled={!name.trim()}>{editing ? "Save" : "Create product"}</Button>
           <Button variant="outline" onClick={() => back(editing ? `/foods/${id}` : "/foods")}>Cancel</Button>

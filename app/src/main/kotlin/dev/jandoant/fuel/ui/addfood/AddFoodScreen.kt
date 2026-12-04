@@ -180,12 +180,12 @@ private fun SearchField(value: String, onChange: (String) -> Unit, onMic: () -> 
     }
 }
 
-/** Built-in basic food (decision #62): values from USDA FoodData Central, not crowd-sourced. */
+/** Built-in basic food with USDA values (decision #62) or a food the user verified themselves (decision #63). */
 @Composable
-private fun VerifiedTag() = Text(
+private fun VerifiedTag(byYou: Boolean) = Text(
     "VERIFIED", style = FuelType.TinyStrong, color = FuelColors.AccentText, maxLines = 1,
     modifier = Modifier.background(FuelColors.AccentBg, FuelShapes.Chip).padding(horizontal = 6.dp, vertical = 1.dp)
-        .semantics { contentDescription = "Verified: built-in food with USDA values" },
+        .semantics { contentDescription = if (byYou) "Verified by you" else "Verified: built-in food with USDA values" },
 )
 
 @Composable
@@ -212,7 +212,7 @@ private fun FoodRow(item: FoodItem, onOpen: () -> Unit, onAdd: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(item.name, style = FuelType.Body, color = FuelColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (recipeInfo != null) { Spacer(Modifier.width(6.dp)); Text(recipeInfo, style = FuelType.TinyStrong, color = FuelColors.Recipe, maxLines = 1) }
-                    if (item is FoodItem.Single && item.food.isTrusted) { Spacer(Modifier.width(6.dp)); VerifiedTag() }
+                    if (item is FoodItem.Single && item.food.isTrusted) { Spacer(Modifier.width(6.dp)); VerifiedTag(byYou = item.food.verified) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(meta, style = FuelType.Meta, color = FuelColors.Muted, maxLines = 1)
