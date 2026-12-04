@@ -53,6 +53,8 @@ interface EntryActions {
     fun saveToTemplate(entry: PlanEntry)
     fun delete(entry: PlanEntry)
     fun move(entry: PlanEntry)
+    /** Copy to another day and/or meal (decision #64). */
+    fun copy(entry: PlanEntry) {}
     /** Sets or clears the "Uncertain" tag (decision #43). */
     fun setEstimate(entry: PlanEntry, estimate: Boolean) {}
 }
@@ -169,6 +171,8 @@ private fun EntryPanel(entry: PlanEntry, actions: EntryActions) {
                 if (entry.edited && entry.templateId != null) TextLink("Save changes to template…", { actions.saveToTemplate(entry) }, color = FuelColors.Muted, style = FuelType.Meta)
             }
             Spacer(Modifier.weight(1f))
+            TextLink("Copy", { actions.copy(entry) }, color = FuelColors.Muted, style = FuelType.Meta)
+            Spacer(Modifier.width(10.dp))
             TextLink("Move", { actions.move(entry) }, color = FuelColors.Muted, style = FuelType.Meta)
             Spacer(Modifier.width(10.dp))
             TextLink("Remove", { actions.delete(entry) }, color = FuelColors.WarningText, style = FuelType.Meta)
@@ -221,6 +225,8 @@ fun MealTimelineSection(
     onAdd: () -> Unit,
     showCheckboxes: Boolean,
     isLast: Boolean,
+    /** "Copy" on the meal header: copies every entry of this meal to another day (decision #64). */
+    onCopyMeal: (() -> Unit)? = null,
 ) {
     val allDone = entries.isNotEmpty() && entries.all { it.eaten }
     val kcal = MacroNumbers.sum(entries.map { it.numbers }).kcal
@@ -243,6 +249,10 @@ fun MealTimelineSection(
         Column(Modifier.weight(1f).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
                 Text(slot.name, style = FuelType.SectionHeading, color = FuelColors.Ink, modifier = Modifier.weight(1f))
+                if (onCopyMeal != null && entries.isNotEmpty()) {
+                    TextLink("Copy meal", onCopyMeal, color = FuelColors.Muted, style = FuelType.Meta)
+                    Spacer(Modifier.width(10.dp))
+                }
                 Text("${if (entries.any { it.estimate }) "~" else ""}${fmt(kcal)} kcal", style = FuelType.MetaStrong, color = FuelColors.Muted)
             }
             entries.forEach { e ->

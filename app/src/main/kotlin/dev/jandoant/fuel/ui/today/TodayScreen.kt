@@ -120,7 +120,7 @@ fun TodayScreen(nav: Navigator) {
     val vm = fuelViewModel { c -> TodayViewModel(c) { entryId -> nav.go(AddFoodRoute(AddTarget.ENTRY, targetId = entryId)) } }
     val state by vm.state.collectAsStateWithLifecycle()
     val expanded by vm.expanded.collectAsStateWithLifecycle()
-    val move by vm.actions.moveRequest.collectAsStateWithLifecycle()
+    val transfer by vm.actions.transfer.collectAsStateWithLifecycle()
     val s = state ?: return Box(Modifier.fillMaxSize())
 
     // One scroll area so the plan stays reachable on short screens and in landscape.
@@ -152,12 +152,13 @@ fun TodayScreen(nav: Navigator) {
                     onExpand = vm::toggleExpanded,
                     actions = vm.actions,
                     onAdd = { nav.go(AddFoodRoute(AddTarget.PLAN, s.today.toEpochDay(), sec.slot.id)) },
+                    onCopyMeal = { vm.actions.copyMeal(sec.slot.name, sec.entries) },
                     showCheckboxes = true,
                     isLast = i == s.day.sections.lastIndex,
                 )
             }
     }
-    move?.let { e -> MoveDialog(e, s.slots, s.today, { d, slot -> vm.actions.confirmMove(e, d, slot) }, { vm.actions.moveRequest.value = null }) }
+    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) }, vm.actions::dismissTransfer) }
 }
 
 @Composable

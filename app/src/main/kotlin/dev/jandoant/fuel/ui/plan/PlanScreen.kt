@@ -151,7 +151,7 @@ fun PlanScreen(nav: Navigator, date: Long?) {
     val vm = fuelViewModel { c -> PlanViewModel(c, date?.let { LocalDate.ofEpochDay(it) }) { id -> nav.go(AddFoodRoute(AddTarget.ENTRY, targetId = id)) } }
     val state by vm.state.collectAsStateWithLifecycle()
     val expanded by vm.expanded.collectAsStateWithLifecycle()
-    val move by vm.actions.moveRequest.collectAsStateWithLifecycle()
+    val transfer by vm.actions.transfer.collectAsStateWithLifecycle()
     var copyDialog by remember { mutableStateOf(false) }
     var templateDialog by remember { mutableStateOf(false) }
     var shopping by remember { mutableStateOf(false) }
@@ -187,6 +187,7 @@ fun PlanScreen(nav: Navigator, date: Long?) {
             MealTimelineSection(
                 slot = sec.slot, entries = sec.entries, expandedId = expanded, onExpand = vm::toggleExpanded, actions = vm.actions,
                 onAdd = { nav.go(AddFoodRoute(AddTarget.PLAN, s.selected.toEpochDay(), sec.slot.id)) },
+                onCopyMeal = { vm.actions.copyMeal(sec.slot.name, sec.entries) },
                 showCheckboxes = !s.selected.isAfter(s.today), isLast = i == s.day.sections.lastIndex,
             )
         }
@@ -199,7 +200,7 @@ fun PlanScreen(nav: Navigator, date: Long?) {
         }
     }
 
-    move?.let { e -> MoveDialog(e, s.slots, s.today, { d, slot -> vm.actions.confirmMove(e, d, slot) }, { vm.actions.moveRequest.value = null }) }
+    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) }, vm.actions::dismissTransfer) }
     if (copyDialog) DatePickDialog("Copy ${dayLabel(s.selected, s.today)} to…", s.selected.plusDays(1), s.today, { d -> copyDialog = false; vm.copyDay(s.selected, s.day.entries, d) }, { copyDialog = false })
     if (templateDialog) TemplateDialog(s.recipes, s.slots, { r, slot -> templateDialog = false; vm.useTemplate(r, slot) }, { templateDialog = false })
     if (shopping) ShoppingListDialog(s.weekEntries.filter { !it.eaten }, { shopping = false })

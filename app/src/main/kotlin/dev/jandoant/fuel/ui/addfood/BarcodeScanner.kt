@@ -12,7 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +27,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,13 +55,29 @@ import dev.jandoant.fuel.ui.theme.FuelType
 fun BarcodeScannerBox(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    var active by remember { mutableStateOf(granted) }
+    // The camera stays off until asked for (decision #64): most adds come from Recent or search.
+    var active by rememberSaveable { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> granted = ok; active = ok }
     var torch by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(if (granted && active) 22.dp else 16.dp)
+    val start = { if (granted) active = true else launcher.launch(Manifest.permission.CAMERA) }
 
-    Box(modifier.fillMaxWidth().height(236.dp).clip(shape).background(FuelColors.Camera), contentAlignment = Alignment.Center) {
-        if (granted && active) {
+    if (!(granted && active)) {
+        // Compact "Scan barcode" row instead of an empty camera box.
+        Row(
+            modifier.fillMaxWidth().height(52.dp).clip(shape).background(FuelColors.Camera)
+                .clickable(role = Role.Button, onClick = start).padding(horizontal = 14.dp)
+                .semantics { contentDescription = if (granted) "Scan a barcode" else "Allow the camera and scan a barcode" },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FuelIcon(FuelIcons.BARCODE, null, Color.White, size = 24.dp)
+            Text(
+                if (granted) "Scan a barcode" else "Scan a barcode (allows the camera)",
+                style = FuelType.Small, color = Color(0xFFE8E2DA), modifier = Modifier.padding(start = 12.dp),
+            )
+        }
+    } else Box(modifier.fillMaxWidth().height(236.dp).clip(shape).background(FuelColors.Camera), contentAlignment = Alignment.Center) {
+        run {
             CameraPreview(onCode, torch)
             Box(Modifier.size(240.dp, 120.dp).border(2.dp, Color.White, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF7FD8A9)))
@@ -71,15 +88,11 @@ fun BarcodeScannerBox(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
                     .clickable(role = Role.Switch) { torch = !torch }.semantics { contentDescription = "Toggle flashlight" },
                 contentAlignment = Alignment.Center,
             ) { FuelIcon(FuelIcons.FLASH, null, Color.White) }
-        } else {
-            Column(
-                Modifier.fillMaxSize().clickable(role = Role.Button) { if (granted) active = true else launcher.launch(Manifest.permission.CAMERA) },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
-            ) {
-                FuelIcon(FuelIcons.BARCODE, null, Color.White, size = 40.dp)
-                Text(if (granted) "Tap to scan a barcode" else "Tap to allow the camera and scan a barcode", style = FuelType.Small, color = Color(0xFFE8E2DA), modifier = Modifier.padding(top = 10.dp))
-            }
+            Box(
+                Modifier.align(Alignment.TopStart).padding(10.dp).size(44.dp).clip(CircleShape).background(Color(0xFF4A443E))
+                    .clickable(role = Role.Button) { active = false; torch = false }.semantics { contentDescription = "Stop scanning" },
+                contentAlignment = Alignment.Center,
+            ) { FuelIcon(FuelIcons.CLOSE, null, Color.White, size = 18.dp) }
         }
     }
 }

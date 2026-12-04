@@ -41,10 +41,13 @@ sealed interface FoodItem {
     val key: String
     val name: String
 
-    data class Single(val food: Food) : FoodItem {
+    /** [last] is the unit and amount the food was last added to a day with, if ever. */
+    data class Single(val food: Food, val last: Portion? = null) : FoodItem {
         override val key get() = "f${food.id}"
         override val name get() = food.displayName
-        val defaultPortion get() = Portion(Ids.NEW, food, food.defaultUnit, Amounts.defaultAmount(food.defaultUnit))
+        /** The amount the add sheet starts from: the last-added amount, else the food's default serving. */
+        val defaultPortion get() = last?.copy(id = Ids.NEW, food = food)
+            ?: Portion(Ids.NEW, food, food.defaultUnit, Amounts.defaultAmount(food.defaultUnit))
     }
 
     data class Recipe(val recipe: RecipeTemplate) : FoodItem {
@@ -131,19 +134,28 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
     private val recipes = c.recipes.all
     private val dayEntries = targetDate.flatMapLatest { d -> if (d == null) flowOf(emptyList()) else c.plan.observeDay(d) }
 
-    private val listItems = combine(tab, c.foods.recent, c.foods.favourites, c.foods.custom, recipes) { t, recent, fav, custom, rec ->
+    /** Food id → the portion it was last added to a day with (decision #64). */
+    private val lastAmounts = c.foods.lastAdded.map { list -> list.associateBy { it.food.id } }
+
+    private val listItems = combine(
+        combine(tab, c.foods.recent, c.foods.favourites, c.foods.custom, recipes) { t, recent, fav, custom, rec -> ListSources(t, recent, fav, custom, rec) },
+        lastAmounts,
+    ) { src, last ->
         val allowRecipes = route.target == AddTarget.PLAN
-        when (t) {
-            ListTab.RECENT -> recent.map { FoodItem.Single(it) }
-            ListTab.FAVORITES -> (if (allowRecipes) rec.filter { it.favourite }.map { FoodItem.Recipe(it) } else emptyList()) + fav.map { FoodItem.Single(it) }
-            ListTab.MINE -> (if (allowRecipes) rec.map { FoodItem.Recipe(it) } else emptyList()) + custom.map { FoodItem.Single(it) }
+        fun single(f: Food) = FoodItem.Single(f, last[f.id])
+        when (src.tab) {
+            ListTab.RECENT -> src.recent.map(::single)
+            ListTab.FAVORITES -> (if (allowRecipes) src.recipes.filter { it.favourite }.map { FoodItem.Recipe(it) } else emptyList()) + src.favourites.map(::single)
+            ListTab.MINE -> (if (allowRecipes) src.recipes.map { FoodItem.Recipe(it) } else emptyList()) + src.custom.map(::single)
         }
     }
 
-    private val localSearch = combine(query.debounce(150), recipes) { q, rec -> q to rec }.mapLatest { (q, rec) ->
+    private data class ListSources(val tab: ListTab, val recent: List<Food>, val favourites: List<Food>, val custom: List<Food>, val recipes: List<RecipeTemplate>)
+
+    private val localSearch = combine(query.debounce(150), recipes, lastAmounts) { q, rec, last -> Triple(q, rec, last) }.mapLatest { (q, rec, last) ->
         if (q.isBlank()) null
         else {
-            val foods = c.foods.searchLocal(q).map { FoodItem.Single(it) }
+            val foods = c.foods.searchLocal(q).map { FoodItem.Single(it, last[it.id]) }
             val r = if (route.target == AddTarget.PLAN) rec.filter { it.name.contains(q.trim(), ignoreCase = true) }.map { FoodItem.Recipe(it) } else emptyList()
             r + foods
         }
@@ -195,7 +207,11 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
 
     fun open(item: FoodItem) {
         when (item) {
-            is FoodItem.Single -> sheet.value = AddSheet(item.food.name, null, listOf(item.defaultPortion))
+            is FoodItem.Single -> viewModelScope.launch {
+                // Remember the last amount also when the sheet opens from a scan, the widget or Open Food Facts.
+                val last = item.last ?: lastAmounts.first()[item.food.id]
+                sheet.value = AddSheet(item.food.name, null, listOf(item.copy(last = last).defaultPortion))
+            }
             is FoodItem.Recipe -> sheet.value = AddSheet(item.recipe.name, item.recipe, item.recipe.ingredients)
             is FoodItem.Remote -> viewModelScope.launch {
                 busy.value = true
@@ -207,6 +223,21 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
     }
 
     fun close() { sheet.value = null }
+
+    /** Recent tab "+ 250 g": plans the food at its last amount in one tap, with Undo, and stays on the screen. */
+    val canQuickAdd: Boolean get() = route.target == AddTarget.PLAN
+
+    fun quickAdd(item: FoodItem.Single) {
+        val p = item.last ?: return
+        if (!canQuickAdd || busy.value) return
+        viewModelScope.launch {
+            busy.value = true
+            c.foods.ensureStored(listOf(item.food))
+            val id = c.plan.addSingle(LocalDate.ofEpochDay(route.date), route.slotId, PortionDraft(item.food.id, p.unit.id, p.amount))
+            busy.value = false
+            c.messages.show("Added ${item.food.name} · ${p.label} to ${destination.value}", "Undo") { c.plan.deleteEntry(id) }
+        }
+    }
 
     /** Food details need a stored food: a built-in food is stored first (decision #62). */
     fun openDetail(food: Food, go: (String) -> Unit) {
