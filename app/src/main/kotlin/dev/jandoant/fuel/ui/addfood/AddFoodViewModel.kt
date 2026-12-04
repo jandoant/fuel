@@ -66,15 +66,20 @@ data class AddSheet(
     val title: String,
     val recipe: RecipeTemplate?,
     val portions: List<Portion>,
+    /** Set when the sheet copies this planned entry (decision #65): its amounts are prefilled and editable. */
+    val copyOf: PlanEntry? = null,
 ) {
-    val isRecipe: Boolean get() = recipe != null
+    val isRecipe: Boolean get() = recipe != null || copyOf?.isRecipe == true
     val numbers: MacroNumbers get() = MacroNumbers.sum(portions.map { it.numbers })
-    val addLabel: String get() = if (isRecipe) "Add recipe · ${numbers.kcal} kcal" else portions.first().let {
+    val addLabel: String get() = if (copyOf != null) "Copy · ${numbers.kcal} kcal" else if (isRecipe) "Add recipe · ${numbers.kcal} kcal" else portions.first().let {
         if (it.unit.isGrams) "Add ${Amounts.label(it.amount, it.unit)}" else "Add ${Amounts.formatNumber(it.amount)} × ${it.unit.shortName}"
     }
 }
 
-enum class ListTab(val label: String) { RECENT("Recent"), FAVORITES("Favorites"), MINE("My foods") }
+enum class ListTab(val label: String) { RECENT("Recent"), FAVORITES("Favorites"), MINE("My foods"), OTHER_DAYS("Other days") }
+
+/** "Other days" tab: the entries of one day to copy from (decision #65). */
+data class OtherDay(val date: LocalDate, val label: String, val entries: List<PlanEntry>, val slotNames: Map<String, String>)
 
 data class AddFoodUiState(
     val destinationText: String,
@@ -128,10 +133,31 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
             }
             // Recent food tapped on the home screen widget: open its portion sheet to confirm the amount.
             if (route.foodId.isNotEmpty()) c.foods.get(route.foodId)?.let { open(FoodItem.Single(it)) }
+            // "Copy" on an entry: the copy preview for the day and meal picked; closing it goes back.
+            if (route.copyEntryId.isNotEmpty()) c.plan.entry(route.copyEntryId)?.let { closeOnDismiss = true; openCopy(it) }
         }
     }
 
     private val recipes = c.recipes.all
+
+    // --- Copy from another day (decision #65) ---
+
+    /** Copy preview opened from an entry's "Copy": dismissing it leaves Add food. */
+    private var closeOnDismiss = false
+    val copyFromDate = MutableStateFlow(LocalDate.ofEpochDay(route.date).minusDays(1))
+
+    val otherDay: StateFlow<OtherDay?> = combine(copyFromDate, copyFromDate.flatMapLatest { c.plan.observeDay(it) }, c.plan.slots) { d, entries, slots ->
+        val order = slots.associate { it.id to it.order }
+        OtherDay(d, dayWord(d, LocalDate.now()), entries.sortedWith(compareBy({ order[it.slotId] ?: 99 }, { it.sortOrder })), slots.associate { it.id to it.name })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun shiftCopyFrom(days: Long) { copyFromDate.value = copyFromDate.value.plusDays(days) }
+
+    /** Opens the add sheet as a copy of [entry]: same foods and amounts, editable, with the effect on this day. */
+    fun openCopy(entry: PlanEntry) {
+        if (route.target != AddTarget.PLAN) return
+        sheet.value = AddSheet(entry.title, null, entry.portions.map { it.copy(id = Ids.NEW) }, copyOf = entry)
+    }
     private val dayEntries = targetDate.flatMapLatest { d -> if (d == null) flowOf(emptyList()) else c.plan.observeDay(d) }
 
     /** Food id → the portion it was last added to a day with (decision #64). */
@@ -147,6 +173,7 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
             ListTab.RECENT -> src.recent.map(::single)
             ListTab.FAVORITES -> (if (allowRecipes) src.recipes.filter { it.favourite }.map { FoodItem.Recipe(it) } else emptyList()) + src.favourites.map(::single)
             ListTab.MINE -> (if (allowRecipes) src.recipes.map { FoodItem.Recipe(it) } else emptyList()) + src.custom.map(::single)
+            ListTab.OTHER_DAYS -> emptyList()
         }
     }
 
@@ -222,7 +249,10 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
         }
     }
 
-    fun close() { sheet.value = null }
+    fun close() {
+        sheet.value = null
+        if (closeOnDismiss) done.value = true
+    }
 
     /** Food details need a stored food: a built-in food is stored first (decision #62). */
     fun openDetail(food: Food, go: (String) -> Unit) {
@@ -243,6 +273,16 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
             busy.value = true
             c.foods.ensureStored(s.portions.map { it.food })
             val drafts = s.portions.map { PortionDraft(it.food.id, it.unit.id, it.amount) }
+            if (s.copyOf != null) {
+                // A copy keeps the entry's kind, name, template link and "Uncertain" tag; only the amounts may change.
+                val date = LocalDate.ofEpochDay(route.date)
+                val ids = c.plan.copy(listOf(s.copyOf.copy(portions = s.portions)), date, route.slotId)
+                c.messages.show("Copied ${s.title} to ${destination.value}", "Undo") { c.plan.deleteEntries(ids) }
+                busy.value = false
+                sheet.value = null
+                done.value = true
+                return@launch
+            }
             when (route.target) {
                 AddTarget.PLAN -> {
                     val date = LocalDate.ofEpochDay(route.date)

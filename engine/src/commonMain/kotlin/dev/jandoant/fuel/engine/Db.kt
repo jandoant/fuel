@@ -288,7 +288,13 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
      * Copies entries to [toDate] as new, planned (not eaten) entries with their own ingredient copies. They keep
      * their meal slot unless [toSlot] is given. [Change.ids] are the new entries (for Undo).
      */
-    fun copyEntries(entryIds: List<String>, toDate: LocalDate, toSlot: String?, now: Long): Change {
+    /**
+     * Copies entries as new entries with their own ingredient copies. For a single entry, [portions] replaces the
+     * copied amounts (the copy preview, decision #65; amounts of 0 are left out) and [eaten] can log it at once.
+     */
+    fun copyEntries(entryIds: List<String>, toDate: LocalDate, toSlot: String?, now: Long, portions: List<PortionDraft>? = null, eaten: Boolean = false): Change {
+        val override = portions?.takeIf { entryIds.size == 1 }?.filter { it.amount > 0 }
+        if (override != null && override.isEmpty()) return Change.error("Nothing left to copy")
         val drafts = mutableListOf<Draft>()
         val ids = mutableListOf<String>()
         val nextOrder = mutableMapOf<String, Int>()
@@ -301,10 +307,11 @@ class Db(val tables: Map<String, Map<String, Row>> = emptyMap()) {
             ids += id
             drafts += Draft(Tables.ENTRY, id, columns(
                 "id" to id, "date" to toDate.toEpochDay(), "slotId" to slot, "kind" to e.kind.name, "name" to e.name,
-                "templateId" to e.templateId, "eaten" to false, "sortOrder" to order,
+                "templateId" to e.templateId, "eaten" to (eaten && override != null), "sortOrder" to order,
                 "templateSnapshotJson" to e.templateSnapshot?.let { encodeKeys(it) }, "updatedAt" to now, "estimate" to e.estimate,
             ))
-            e.portions.forEachIndexed { i, p -> drafts += ingredient(id, p.food.id, p.unit.id, p.amount, i, t++) }
+            if (override != null) override.forEachIndexed { i, p -> drafts += ingredient(id, p.foodId, p.unitId, p.amount, i, t++) }
+            else e.portions.forEachIndexed { i, p -> drafts += ingredient(id, p.food.id, p.unit.id, p.amount, i, t++) }
         }
         return Change(drafts, ids.firstOrNull(), ids)
     }

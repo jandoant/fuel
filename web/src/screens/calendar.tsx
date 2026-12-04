@@ -3,9 +3,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useQuery, useStore } from "@/lib/store";
 import { addDays, dayNum, fmt, longDate, mondayOf, monthName, parseIso, isoDate, shortDate, weekday } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { CalendarDay, Day, Numbers } from "@/lib/types";
+import type { CalendarDay, Day, Entry, Numbers } from "@/lib/types";
 import { Card, Legend, MacroText, Page, ScreenHeader } from "@/components/fuel";
 import { copyTo } from "@/components/entry";
+import { CopyPreviewDialog } from "@/components/copy-preview";
 import { MicrosSection } from "@/components/micros";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -99,6 +100,8 @@ function DayDetails({ date, today }: { date: string; today: string }) {
   const totals = sum((showEaten ? entries.filter((e) => e.eaten) : entries).map((e) => e.numbers));
   const approx = showEaten ? day.eatenHasEstimates : day.hasEstimates;
   const notToday = date !== today;
+  // "+ Today" on one entry opens the copy preview (decision #65).
+  const [preview, setPreview] = React.useState<Entry | null>(null);
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
@@ -125,12 +128,13 @@ function DayDetails({ date, today }: { date: string; today: string }) {
                   <span className="flex items-baseline gap-2 text-[11px] font-semibold text-muted"><span className="truncate">{e.amountText}</span><MacroText n={e.numbers} className="text-[10px]" /></span>
                 </span>
                 <span className="text-[13px] font-extrabold tnum">{fmt(e.numbers.kcal)}</span>
-                {notToday && <Button variant="link" size="sm" className="px-1.5" onClick={() => copyTo([e.id], today, undefined, `${e.title} copied to today`)}>+ Today</Button>}
+                {notToday && <Button variant="link" size="sm" className="px-1.5" onClick={() => setPreview(e)}>+ Today</Button>}
               </div>
             ))}
           </div>
         ))}
       </>}
+      {preview && <CopyPreviewDialog entry={preview} toDate={today} toSlot={preview.slotId} onClose={() => setPreview(null)} />}
     </Card>
   );
 }

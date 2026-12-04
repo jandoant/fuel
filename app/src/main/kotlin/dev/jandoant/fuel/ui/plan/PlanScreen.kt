@@ -200,7 +200,7 @@ fun PlanScreen(nav: Navigator, date: Long?) {
         }
     }
 
-    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) }, vm.actions::dismissTransfer) }
+    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) { e, day, sl -> nav.go(AddFoodRoute(AddTarget.PLAN, day.toEpochDay(), sl, copyEntryId = e.id)) } }, vm.actions::dismissTransfer) }
     if (copyDialog) DatePickDialog("Copy ${dayLabel(s.selected, s.today)} to…", s.selected.plusDays(1), s.today, { d -> copyDialog = false; vm.copyDay(s.selected, s.day.entries, d) }, { copyDialog = false })
     if (templateDialog) TemplateDialog(s.recipes, s.slots, { r, slot -> templateDialog = false; vm.useTemplate(r, slot) }, { templateDialog = false })
     if (shopping) ShoppingListDialog(s.weekEntries.filter { !it.eaten }, { shopping = false })

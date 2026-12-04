@@ -7,6 +7,7 @@ import { store } from "@/lib/store";
 import { addDays, fmt, relativeDay } from "@/lib/format";
 import type { AmountResult, Entry, Portion, Section, Slot, Unit } from "@/lib/types";
 import { MacroText, RoundCheck } from "./fuel";
+import { CopyPreviewDialog } from "./copy-preview";
 import { useShell } from "./shell-context";
 import { Badge } from "./ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -115,6 +116,8 @@ function PortionRow({ entry, p, showName }: { entry: Entry; p: Portion; showName
 export function EntryCard({ entry, today, slots, readOnly }: { entry: Entry; today: string; slots: Slot[]; readOnly?: boolean }) {
   const [open, setOpen] = React.useState(false);
   const [move, setMove] = React.useState<null | "move" | "copy">(null);
+  // Copying one entry opens the copy preview with its amounts prefilled (decision #65).
+  const [preview, setPreview] = React.useState<{ toDate: string; toSlot: string } | null>(null);
   const { openAddFood } = useShell();
   const isRecipe = entry.kind === "RECIPE";
   const del = () => deleteWithUndo([entry.id], `${entry.title} deleted`);
@@ -167,7 +170,7 @@ export function EntryCard({ entry, today, slots, readOnly }: { entry: Entry; tod
                   <Waves /> {entry.estimate ? "Not uncertain" : "Mark uncertain (±30 %)"}
                 </DropdownMenuItem>
                 {entry.date !== today && (
-                  <DropdownMenuItem onSelect={() => copyTo([entry.id], today)}><Copy /> Copy to today</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setPreview({ toDate: today, toSlot: entry.slotId })}><Copy /> Copy to today</DropdownMenuItem>
                 )}
                 <DropdownMenuItem onSelect={() => setMove("copy")}><Copy /> Copy to…</DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setMove("move")}><MoveRight /> Move to…</DropdownMenuItem>
@@ -178,7 +181,9 @@ export function EntryCard({ entry, today, slots, readOnly }: { entry: Entry; tod
           </div>
         </div>
       )}
-      {move && <MoveDialog mode={move} entryIds={[entry.id]} date={entry.date} slotId={entry.slotId} slots={slots} today={today} onClose={() => setMove(null)} title={entry.title} />}
+      {move && <MoveDialog mode={move} entryIds={[entry.id]} date={entry.date} slotId={entry.slotId} slots={slots} today={today} onClose={() => setMove(null)} title={entry.title}
+        onCopyOne={(toDate, toSlot) => setPreview({ toDate, toSlot })} />}
+      {preview && <CopyPreviewDialog entry={entry} toDate={preview.toDate} toSlot={preview.toSlot} onClose={() => setPreview(null)} />}
     </div>
   );
 }
@@ -199,14 +204,22 @@ export function copyTo(entryIds: string[], toDate: string, toSlot?: string, labe
 }
 
 export function MoveDialog({
-  mode, entryIds, date, slotId, slots, today, onClose, title,
-}: { mode: "move" | "copy"; entryIds: string[]; date: string; slotId?: string; slots: Slot[]; today: string; onClose: () => void; title: string }) {
+  mode, entryIds, date, slotId, slots, today, onClose, title, onCopyOne,
+}: {
+  mode: "move" | "copy"; entryIds: string[]; date: string; slotId?: string; slots: Slot[]; today: string; onClose: () => void; title: string;
+  /** Copying a single entry: hand the picked day and meal to the copy preview instead of copying straight away. */
+  onCopyOne?: (toDate: string, toSlot: string) => void;
+}) {
   const [to, setTo] = React.useState(mode === "copy" && date !== today ? today : addDays(date, 1));
   const [slot, setSlot] = React.useState(slotId ?? "keep");
   const go = () => {
     if (mode === "move") {
       entryIds.forEach((id) => mutate("moveEntry", { entryId: id, date: to, slotId: slot === "keep" ? slotId : slot }));
       toast(`Moved to ${relativeDay(to, today).toLowerCase()}`);
+    } else if (onCopyOne && entryIds.length === 1) {
+      onClose();
+      onCopyOne(to, slot === "keep" ? slotId ?? "" : slot);
+      return;
     } else copyTo(entryIds, to, slot === "keep" ? undefined : slot);
     onClose();
   };
