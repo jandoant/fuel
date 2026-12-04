@@ -225,7 +225,7 @@ fun MealTimelineSection(
     onAdd: () -> Unit,
     showCheckboxes: Boolean,
     isLast: Boolean,
-    /** "Copy" on the meal header: copies every entry of this meal to another day (decision #64). */
+    /** Tapping the meal icon copies every entry of this meal to another day (decision #64). */
     onCopyMeal: (() -> Unit)? = null,
 ) {
     val allDone = entries.isNotEmpty() && entries.all { it.eaten }
@@ -240,8 +240,10 @@ fun MealTimelineSection(
         },
     ) {
         Column(Modifier.width(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val copy = onCopyMeal?.takeIf { entries.isNotEmpty() }
             Box(
-                Modifier.size(32.dp).background(if (allDone) FuelColors.Accent else FuelColors.Surface, FuelShapes.Tile),
+                Modifier.size(32.dp).clip(FuelShapes.Tile).background(if (allDone) FuelColors.Accent else FuelColors.Surface, FuelShapes.Tile)
+                    .then(if (copy != null) Modifier.clickable(role = Role.Button, onClickLabel = "Copy ${slot.name} to another day", onClick = copy) else Modifier),
                 contentAlignment = Alignment.Center,
             ) { FuelIcon(FuelIcons.forSlot(slot.id), if (allDone) "${slot.name} complete" else null, if (allDone) Color.White else FuelColors.Muted, size = 17.dp) }
         }
@@ -249,10 +251,6 @@ fun MealTimelineSection(
         Column(Modifier.weight(1f).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
                 Text(slot.name, style = FuelType.SectionHeading, color = FuelColors.Ink, modifier = Modifier.weight(1f))
-                if (onCopyMeal != null && entries.isNotEmpty()) {
-                    TextLink("Copy meal", onCopyMeal, color = FuelColors.Muted, style = FuelType.Meta)
-                    Spacer(Modifier.width(10.dp))
-                }
                 Text("${if (entries.any { it.estimate }) "~" else ""}${fmt(kcal)} kcal", style = FuelType.MetaStrong, color = FuelColors.Muted)
             }
             entries.forEach { e ->

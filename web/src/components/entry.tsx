@@ -239,7 +239,7 @@ export function MoveDialog({
 /** Meal sections as a timeline (time-of-day icons turn green when every entry of the meal is eaten). */
 export function MealTimeline({ sections, date, today, slots, compact }: { sections: Section[]; date: string; today: string; slots: Slot[]; compact?: boolean }) {
   const { openAddFood } = useShell();
-  // "Copy meal": every entry of one meal to another day and/or meal (decision #64).
+  // Tapping a meal's icon copies every entry of that meal to another day and/or meal (decision #64).
   const [copyMeal, setCopyMeal] = React.useState<Section | null>(null);
   return (
     <div className="flex flex-col">
@@ -253,23 +253,22 @@ export function MealTimeline({ sections, date, today, slots, compact }: { sectio
         return (
           <div key={s.slot.id} className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-2.5">
             <div className="flex flex-col items-center">
-              <span className={cn("grid size-8 shrink-0 place-items-center rounded-[12px]", s.complete ? "bg-accent text-white" : "bg-surface text-muted shadow-soft")}>
-                <Icon className="size-[17px]" />
-              </span>
+              {s.entries.length > 0 ? (
+                <button onClick={() => setCopyMeal(s)} aria-label={`Copy ${s.slot.name} to another day`} title={`Copy ${s.slot.name} to another day`}
+                  className={cn("grid size-8 shrink-0 place-items-center rounded-[12px] transition hover:ring-2 hover:ring-accent-soft active:scale-95", s.complete ? "bg-accent text-white" : "bg-surface text-muted shadow-soft")}>
+                  <Icon className="size-[17px]" />
+                </button>
+              ) : (
+                <span className={cn("grid size-8 shrink-0 place-items-center rounded-[12px]", s.complete ? "bg-accent text-white" : "bg-surface text-muted shadow-soft")}>
+                  <Icon className="size-[17px]" />
+                </span>
+              )}
               {!last && <span className={cn("mt-1 w-0.5 flex-1 rounded-full", s.complete ? "bg-accent-soft" : "bg-track")} />}
             </div>
             <div className={cn("flex min-w-0 flex-col gap-2", compact ? "pb-4" : "pb-[18px]")}>
               <div className="flex items-baseline justify-between pt-1.5">
                 <span className="text-[15px] font-extrabold">{s.slot.name}</span>
-                <span className="flex items-baseline gap-1">
-                  {s.entries.length > 0 && (
-                    <Button variant="link" size="sm" className="h-auto px-1.5 py-0 text-[12px] text-muted" onClick={() => setCopyMeal(s)}
-                      aria-label={`Copy ${s.slot.name} to another day`}>
-                      <Copy className="size-3.5" /> Copy meal
-                    </Button>
-                  )}
-                  <span className="text-[12px] font-bold text-muted tnum">{s.estimate ? "~" : ""}{fmt(s.kcal)} kcal</span>
-                </span>
+                <span className="text-[12px] font-bold text-muted tnum">{s.estimate ? "~" : ""}{fmt(s.kcal)} kcal</span>
               </div>
               {s.entries.map((e) => <EntryCard key={e.id} entry={e} today={today} slots={slots} />)}
               <button onClick={() => openAddFood({ kind: "plan", date, slotId: s.slot.id })}

@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -234,7 +235,17 @@ fun FuelRoot(quickAdd: StateFlow<QuickAddLaunch?> = MutableStateFlow(null), onQu
                 composable<FoodEditorRoute> { FoodEditorScreen(navigator, it.toRoute()) }
                 composable<RecipeDetailRoute> { RecipeDetailScreen(navigator, it.toRoute<RecipeDetailRoute>().recipeId) }
             }
-            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp))
+            SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(12.dp)) { data ->
+                // Undo snackbars read in a yellow tone so they stand out from plain notices (decision #64).
+                val undo = data.visuals.actionLabel != null
+                Snackbar(
+                    data,
+                    containerColor = FuelColors.Ink,
+                    contentColor = if (undo) FuelColors.SnackbarUndo else Color.White,
+                    actionColor = FuelColors.SnackbarUndo,
+                    dismissActionContentColor = Color.White,
+                )
+            }
         }
     }
 }
