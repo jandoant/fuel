@@ -15,7 +15,8 @@ import kotlinx.datetime.LocalDate
 
 /**
  * Shared implementation of [EntryActions] for every screen that shows plan entries. Navigation-type actions
- * (adding an ingredient) are forwarded to [onAddIngredient]; "Move" opens a dialog via [moveRequest].
+ * (adding an ingredient) are forwarded to [onAddIngredient]; "Move" and "Copy" (one entry or a whole meal) open a
+ * dialog via [transfer].
  */
 class EntryActionsHandler(
     private val plan: PlanRepository,
@@ -24,7 +25,7 @@ class EntryActionsHandler(
     private val onAddIngredient: (PlanEntry) -> Unit,
 ) : EntryActions {
 
-    val moveRequest = MutableStateFlow<PlanEntry?>(null)
+    val transfer = MutableStateFlow<TransferRequest?>(null)
 
     override fun toggleEaten(entry: PlanEntry) {
         scope.launch { plan.setEaten(entry.id, !entry.eaten) }
@@ -60,14 +61,32 @@ class EntryActionsHandler(
         }
     }
 
-    override fun move(entry: PlanEntry) { moveRequest.value = entry }
+    override fun move(entry: PlanEntry) { transfer.value = TransferRequest.moving(entry) }
+
+    override fun copy(entry: PlanEntry) { transfer.value = TransferRequest.copying(listOf(entry), entry.title) }
+
+    /** "Copy" on a meal header: every entry of that meal (decision #64). */
+    fun copyMeal(slotName: String, entries: List<PlanEntry>) {
+        if (entries.isNotEmpty()) transfer.value = TransferRequest.copying(entries, slotName)
+    }
 
     override fun setEstimate(entry: PlanEntry, estimate: Boolean) {
         scope.launch { plan.setEstimate(entry.id, estimate) }
     }
 
-    fun confirmMove(entry: PlanEntry, date: LocalDate, slotId: String) {
-        moveRequest.value = null
-        scope.launch { plan.moveEntry(entry.id, date, slotId) }
+    fun dismissTransfer() { transfer.value = null }
+
+    /**
+     * Copies are new planned (not eaten) entries with their own ingredient copies, so nothing reaches Health
+     * Connect until they are ticked. Undo deletes the copies.
+     */
+    fun confirmTransfer(request: TransferRequest, date: LocalDate, slotId: String, today: LocalDate) {
+        transfer.value = null
+        scope.launch {
+            if (request.copy) {
+                val ids = plan.copy(request.entries, date, slotId)
+                messages.show("Copied ${request.title} to ${dayLabel(date, today).lowercase()}", "Undo") { plan.deleteEntries(ids) }
+            } else request.entries.forEach { plan.moveEntry(it.id, date, slotId) }
+        }
     }
 }

@@ -239,8 +239,14 @@ export function MoveDialog({
 /** Meal sections as a timeline (time-of-day icons turn green when every entry of the meal is eaten). */
 export function MealTimeline({ sections, date, today, slots, compact }: { sections: Section[]; date: string; today: string; slots: Slot[]; compact?: boolean }) {
   const { openAddFood } = useShell();
+  // "Copy meal": every entry of one meal to another day and/or meal (decision #64).
+  const [copyMeal, setCopyMeal] = React.useState<Section | null>(null);
   return (
     <div className="flex flex-col">
+      {copyMeal && (
+        <MoveDialog mode="copy" entryIds={copyMeal.entries.map((e) => e.id)} date={date} slotId={copyMeal.slot.id} slots={slots}
+          today={today} title={copyMeal.slot.name} onClose={() => setCopyMeal(null)} />
+      )}
       {sections.map((s, i) => {
         const Icon = SLOT_ICON[s.slot.id] ?? (s.slot.isExtra ? Dumbbell : Cookie);
         const last = i === sections.length - 1;
@@ -255,7 +261,15 @@ export function MealTimeline({ sections, date, today, slots, compact }: { sectio
             <div className={cn("flex min-w-0 flex-col gap-2", compact ? "pb-4" : "pb-[18px]")}>
               <div className="flex items-baseline justify-between pt-1.5">
                 <span className="text-[15px] font-extrabold">{s.slot.name}</span>
-                <span className="text-[12px] font-bold text-muted tnum">{s.estimate ? "~" : ""}{fmt(s.kcal)} kcal</span>
+                <span className="flex items-baseline gap-1">
+                  {s.entries.length > 0 && (
+                    <Button variant="link" size="sm" className="h-auto px-1.5 py-0 text-[12px] text-muted" onClick={() => setCopyMeal(s)}
+                      aria-label={`Copy ${s.slot.name} to another day`}>
+                      <Copy className="size-3.5" /> Copy meal
+                    </Button>
+                  )}
+                  <span className="text-[12px] font-bold text-muted tnum">{s.estimate ? "~" : ""}{fmt(s.kcal)} kcal</span>
+                </span>
               </div>
               {s.entries.map((e) => <EntryCard key={e.id} entry={e} today={today} slots={slots} />)}
               <button onClick={() => openAddFood({ kind: "plan", date, slotId: s.slot.id })}

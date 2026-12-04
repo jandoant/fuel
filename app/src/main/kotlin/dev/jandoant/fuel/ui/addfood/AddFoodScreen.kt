@@ -3,6 +3,7 @@ package dev.jandoant.fuel.ui.addfood
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -117,7 +119,11 @@ fun AddFoodScreen(nav: Navigator, route: AddFoodRoute) {
                         style = FuelType.Small, color = FuelColors.Muted, modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
-                items(s.items, key = { it.key }) { item -> FoodRow(item, onOpen = { openDetail(nav, vm, item) }, onAdd = { vm.open(item) }) }
+                items(s.items, key = { it.key }) { item ->
+                    // Recent: one tap plans the food again at the amount used last time (decision #64).
+                    val quick = (item as? FoodItem.Single)?.takeIf { s.tab == ListTab.RECENT && query.isBlank() && vm.canQuickAdd && it.last != null }
+                    FoodRow(item, onOpen = { openDetail(nav, vm, item) }, onAdd = { vm.open(item) }, onQuickAdd = quick?.let { q -> { vm.quickAdd(q) } })
+                }
                 if (query.isNotBlank()) {
                     item { Text("Open Food Facts", style = FuelType.MetaStrong, color = FuelColors.Muted, modifier = Modifier.padding(top = 8.dp)) }
                     items(s.remote, key = { it.key }) { item -> FoodRow(item, onOpen = { vm.open(item) }, onAdd = { vm.open(item) }) }
@@ -189,9 +195,13 @@ private fun VerifiedTag(byYou: Boolean) = Text(
 )
 
 @Composable
-private fun FoodRow(item: FoodItem, onOpen: () -> Unit, onAdd: () -> Unit) {
+private fun FoodRow(item: FoodItem, onOpen: () -> Unit, onAdd: () -> Unit, onQuickAdd: (() -> Unit)? = null) {
     val (numbers, meta, recipeInfo) = when (item) {
-        is FoodItem.Single -> Triple(if (item.food.hasEnergy) item.defaultPortion.numbers else null, item.defaultPortion.label, null)
+        is FoodItem.Single -> Triple(
+            if (item.food.hasEnergy) item.defaultPortion.numbers else null,
+            if (onQuickAdd != null) "Last time" else item.defaultPortion.label,
+            null,
+        )
         is FoodItem.Recipe -> Triple(item.recipe.numbers, "1 portion", "Recipe · ${item.recipe.ingredients.size} ingr.")
         is FoodItem.Remote -> {
             val g = item.product.servingGrams ?: 100.0
@@ -223,13 +233,34 @@ private fun FoodRow(item: FoodItem, onOpen: () -> Unit, onAdd: () -> Unit) {
             }
         }
         Text(numbers?.let { "${it.kcal} kcal" } ?: "— kcal", style = FuelType.Small, color = if (numbers == null) FuelColors.Muted else FuelColors.Ink)
-        Box(
+        if (onQuickAdd != null && item is FoodItem.Single) QuickAddPill(item, onQuickAdd, onAdd)
+        else Box(
             Modifier.padding(horizontal = 4.dp).size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = "Add ${item.name}" },
             contentAlignment = Alignment.Center,
         ) {
             Box(Modifier.size(28.dp).background(FuelColors.AccentBg, CircleShape), contentAlignment = Alignment.Center) {
                 FuelIcon(FuelIcons.PLUS, null, FuelColors.AccentText, size = 16.dp, strokeWidth = 2.5f)
             }
+        }
+    }
+}
+
+/** "+ 250 g": adds the last amount straight away; a long press opens the portion sheet to change it first. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun QuickAddPill(item: FoodItem.Single, onQuickAdd: () -> Unit, onSheet: () -> Unit) {
+    val label = item.defaultPortion.label
+    Box(Modifier.padding(start = 6.dp, end = 6.dp).height(44.dp), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.widthIn(max = 116.dp).height(32.dp).clip(CircleShape).background(FuelColors.AccentBg)
+                .combinedClickable(role = Role.Button, onClick = onQuickAdd, onLongClick = onSheet, onLongClickLabel = "Change amount first")
+                .semantics { contentDescription = "Add $label of ${item.name}" }
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FuelIcon(FuelIcons.PLUS, null, FuelColors.AccentText, size = 14.dp, strokeWidth = 2.5f)
+            Spacer(Modifier.width(4.dp))
+            Text(label, style = FuelType.TinyStrong, color = FuelColors.AccentText, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -83,6 +84,7 @@ import dev.jandoant.fuel.widget.QuickAddLaunch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.Instant
@@ -174,9 +176,14 @@ fun FuelRoot(quickAdd: StateFlow<QuickAddLaunch?> = MutableStateFlow(null), onQu
     val container = appContainer()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
-        container.messages.flow.collect { m ->
-            val r = snackbar.showSnackbar(m.text, actionLabel = m.actionLabel, withDismissAction = m.actionLabel == null)
-            if (r == SnackbarResult.ActionPerformed) m.action?.invoke()
+        // A newer message replaces the one showing instead of queueing behind it.
+        container.messages.flow.collectLatest { m ->
+            // Material 3 makes a snackbar with an action Indefinite by default, so Undo never went away (decision #64).
+            val r = snackbar.showSnackbar(
+                m.text, actionLabel = m.actionLabel, withDismissAction = m.actionLabel == null,
+                duration = if (m.actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            if (r == SnackbarResult.ActionPerformed) m.action?.let { scope.launch { it() } }
         }
     }
     // Home screen widget: open Add food for today on top of Today, slot by time of day unless picked on the widget.
