@@ -1,5 +1,8 @@
 package dev.jandoant.fuel.ui.plan
 
+import dev.jandoant.fuel.ui.addfood.CopyPreviewSheet
+import dev.jandoant.fuel.ui.addfood.CopyTarget
+import dev.jandoant.fuel.ui.addfood.CopyTargetSaver
 import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -200,7 +203,10 @@ fun PlanScreen(nav: Navigator, date: Long?) {
         }
     }
 
-    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) { e, day, sl -> nav.go(AddFoodRoute(AddTarget.PLAN, day.toEpochDay(), sl, copyEntryId = e.id)) } }, vm.actions::dismissTransfer) }
+    // Copying one entry opens the copy preview right here, over this screen (decision #65).
+    var copyTarget by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = CopyTargetSaver) { androidx.compose.runtime.mutableStateOf<CopyTarget?>(null) }
+    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) { e, day, sl -> copyTarget = CopyTarget(e.id, day, sl) } }, vm.actions::dismissTransfer) }
+    copyTarget?.let { t -> CopyPreviewSheet(t, onDismiss = { copyTarget = null }, onFillIn = { id -> nav.go(dev.jandoant.fuel.ui.nav.FoodDetailRoute(id)) }) }
     if (copyDialog) DatePickDialog("Copy ${dayLabel(s.selected, s.today)} to…", s.selected.plusDays(1), s.today, { d -> copyDialog = false; vm.copyDay(s.selected, s.day.entries, d) }, { copyDialog = false })
     if (templateDialog) TemplateDialog(s.recipes, s.slots, { r, slot -> templateDialog = false; vm.useTemplate(r, slot) }, { templateDialog = false })
     if (shopping) ShoppingListDialog(s.weekEntries.filter { !it.eaten }, { shopping = false })

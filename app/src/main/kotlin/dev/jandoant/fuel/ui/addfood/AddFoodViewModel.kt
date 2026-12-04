@@ -133,8 +133,6 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
             }
             // Recent food tapped on the home screen widget: open its portion sheet to confirm the amount.
             if (route.foodId.isNotEmpty()) c.foods.get(route.foodId)?.let { open(FoodItem.Single(it)) }
-            // "Copy" on an entry: the copy preview for the day and meal picked; closing it goes back.
-            if (route.copyEntryId.isNotEmpty()) c.plan.entry(route.copyEntryId)?.let { closeOnDismiss = true; openCopy(it) }
         }
     }
 
@@ -142,8 +140,6 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
 
     // --- Copy from another day (decision #65) ---
 
-    /** Copy preview opened from an entry's "Copy": dismissing it leaves Add food. */
-    private var closeOnDismiss = false
     val copyFromDate = MutableStateFlow(LocalDate.ofEpochDay(route.date).minusDays(1))
 
     val otherDay: StateFlow<OtherDay?> = combine(copyFromDate, copyFromDate.flatMapLatest { c.plan.observeDay(it) }, c.plan.slots) { d, entries, slots ->
@@ -249,10 +245,7 @@ class AddFoodViewModel(private val c: AppContainer, private val route: AddFoodRo
         }
     }
 
-    fun close() {
-        sheet.value = null
-        if (closeOnDismiss) done.value = true
-    }
+    fun close() { sheet.value = null }
 
     /** Food details need a stored food: a built-in food is stored first (decision #62). */
     fun openDetail(food: Food, go: (String) -> Unit) {

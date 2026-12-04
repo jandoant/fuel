@@ -25,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -141,6 +142,7 @@ fun CalendarScreen(nav: Navigator) {
     val vm = fuelViewModel { c -> CalendarViewModel(c) }
     val state by vm.state.collectAsStateWithLifecycle()
     val s = state ?: return
+    var copyTarget by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = dev.jandoant.fuel.ui.addfood.CopyTargetSaver) { androidx.compose.runtime.mutableStateOf<dev.jandoant.fuel.ui.addfood.CopyTarget?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         MainScreenHeader("Calendar", nav.openDrawer)
         SegmentedTabs(listOf("Week", "Month"), if (s.month) 1 else 0, { vm.month.value = it == 1 })
@@ -151,8 +153,9 @@ fun CalendarScreen(nav: Navigator) {
         }
         if (s.month) MonthGrid(s) { vm.selected.value = it } else WeekBars(s) { vm.selected.value = it }
         // "+ Today" on one entry opens the copy preview for today (decision #65).
-        DayDetails(s, vm) { e -> nav.go(dev.jandoant.fuel.ui.nav.AddFoodRoute(dev.jandoant.fuel.ui.nav.AddTarget.PLAN, s.today.toEpochDay(), e.slotId, copyEntryId = e.id)) }
+        DayDetails(s, vm) { e -> copyTarget = dev.jandoant.fuel.ui.addfood.CopyTarget(e.id, s.today, e.slotId) }
     }
+    copyTarget?.let { t -> dev.jandoant.fuel.ui.addfood.CopyPreviewSheet(t, onDismiss = { copyTarget = null }, onFillIn = { id -> nav.go(dev.jandoant.fuel.ui.nav.FoodDetailRoute(id)) }) }
 }
 
 private fun periodLabel(s: CalendarUiState): String =

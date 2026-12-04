@@ -1,5 +1,8 @@
 package dev.jandoant.fuel.ui.today
 
+import dev.jandoant.fuel.ui.addfood.CopyPreviewSheet
+import dev.jandoant.fuel.ui.addfood.CopyTarget
+import dev.jandoant.fuel.ui.addfood.CopyTargetSaver
 import dev.jandoant.fuel.core.time.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -158,7 +162,10 @@ fun TodayScreen(nav: Navigator) {
                 )
             }
     }
-    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) { e, day, sl -> nav.go(AddFoodRoute(AddTarget.PLAN, day.toEpochDay(), sl, copyEntryId = e.id)) } }, vm.actions::dismissTransfer) }
+    // Copying one entry opens the copy preview right here, over this screen (decision #65).
+    var copyTarget by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = CopyTargetSaver) { androidx.compose.runtime.mutableStateOf<CopyTarget?>(null) }
+    transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) { e, day, sl -> copyTarget = CopyTarget(e.id, day, sl) } }, vm.actions::dismissTransfer) }
+    copyTarget?.let { t -> CopyPreviewSheet(t, onDismiss = { copyTarget = null }, onFillIn = { id -> nav.go(dev.jandoant.fuel.ui.nav.FoodDetailRoute(id)) }) }
 }
 
 @Composable

@@ -286,16 +286,34 @@ private fun CopyFromRow(entry: dev.jandoant.fuel.core.domain.PlanEntry, slotName
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddSheetView(vm: AddFoodViewModel, s: AddFoodUiState, onFillIn: (String) -> Unit) {
     val sheet by vm.sheet.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val sh = sheet ?: return
+    AddSheetContent(sh, busy, s.destinationText, s.effect, s.recipeEffect, vm::changePortion, vm::add, vm::close) { id -> vm.close(); onFillIn(id) }
+}
+
+/**
+ * The portion sheet with the effect on the day: used by Add food and, on its own, by the copy preview over Today,
+ * Plan and Calendar (decision #65).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AddSheetContent(
+    sh: AddSheet,
+    busy: Boolean,
+    destinationText: String,
+    effect: Pair<DaySummary, DaySummary>?,
+    recipeEffect: Pair<MacroNumbers, MacroNumbers>?,
+    onChange: (Int, dev.jandoant.fuel.core.model.ServingUnit, Double) -> Unit,
+    onAdd: () -> Unit,
+    onClose: () -> Unit,
+    onFillIn: (String) -> Unit,
+) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     ModalBottomSheet(
-        onDismissRequest = vm::close,
+        onDismissRequest = onClose,
         sheetState = sheetState,
         containerColor = FuelColors.Surface,
         shape = FuelShapes.Sheet,
@@ -310,7 +328,7 @@ private fun AddSheetView(vm: AddFoodViewModel, s: AddFoodUiState, onFillIn: (Str
                 Column(Modifier.weight(1f)) {
                     Text(sh.title, style = FuelType.Number.copy(fontWeight = FontWeight.Bold), color = FuelColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        buildAnnotatedString { append(if (sh.copyOf != null) "Copying to " else "Adding to "); withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = FuelColors.Ink)) { append(s.destinationText) } },
+                        buildAnnotatedString { append(if (sh.copyOf != null) "Copying to " else "Adding to "); withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = FuelColors.Ink)) { append(destinationText) } },
                         style = FuelType.Meta, color = FuelColors.Muted,
                     )
                 }
@@ -319,7 +337,7 @@ private fun AddSheetView(vm: AddFoodViewModel, s: AddFoodUiState, onFillIn: (Str
             }
             if (!sh.isRecipe) {
                 val p = sh.portions.first()
-                PortionInputRow(p.amount, p.unit, p.food.units, p.food.name, { u, a -> vm.changePortion(0, u, a) })
+                PortionInputRow(p.amount, p.unit, p.food.units, p.food.name, { u, a -> onChange(0, u, a) })
             } else {
                 Column(Modifier.fillMaxWidth().background(FuelColors.RecipePanel, FuelShapes.Item).border(1.dp, FuelColors.RecipeRule, FuelShapes.Item).padding(horizontal = 12.dp, vertical = 4.dp)) {
                     Text("Adjust for this entry. The recipe template stays unchanged.", style = FuelType.Tiny, color = FuelColors.Recipe, modifier = Modifier.padding(top = 6.dp, bottom = 2.dp))
@@ -330,13 +348,13 @@ private fun AddSheetView(vm: AddFoodViewModel, s: AddFoodUiState, onFillIn: (Str
                                 Text(p.food.name, style = FuelType.Small, color = FuelColors.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                 MacroInline(p.numbers, showKcal = true)
                             }
-                            PortionInputRow(p.amount, p.unit, p.food.units, p.food.name, { u, a -> vm.changePortion(i, u, a) })
+                            PortionInputRow(p.amount, p.unit, p.food.units, p.food.name, { u, a -> onChange(i, u, a) })
                         }
                     }
                 }
             }
-            s.effect?.let { (before, after) -> EffectPanel(before, after) }
-            s.recipeEffect?.let { (before, after) -> RecipeEffect(before, after) }
+            effect?.let { (before, after) -> EffectPanel(before, after) }
+            recipeEffect?.let { (before, after) -> RecipeEffect(before, after) }
             val incomplete = sh.portions.filter { !it.food.hasEnergy }.map { it.food }.distinctBy { it.id }
             incomplete.forEach { f ->
                 Row(
@@ -344,10 +362,10 @@ private fun AddSheetView(vm: AddFoodViewModel, s: AddFoodUiState, onFillIn: (Str
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("${f.name}: Open Food Facts has no nutrition values. Fill them in from the label first.", style = FuelType.Meta, color = FuelColors.WarningText, modifier = Modifier.weight(1f))
-                    TextLink("Fill in", { vm.close(); onFillIn(f.id) }, color = FuelColors.WarningText)
+                    TextLink("Fill in", { onFillIn(f.id) }, color = FuelColors.WarningText)
                 }
             }
-            PrimaryButton(sh.addLabel, { scope.launch { vm.add() } }, Modifier.fillMaxWidth().testTag("addButton"), enabled = !busy && incomplete.isEmpty())
+            PrimaryButton(sh.addLabel, onAdd, Modifier.fillMaxWidth().testTag("addButton"), enabled = !busy && incomplete.isEmpty())
         }
     }
 }
