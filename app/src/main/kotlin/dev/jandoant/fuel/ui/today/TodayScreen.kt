@@ -70,6 +70,7 @@ import dev.jandoant.fuel.ui.nav.fuelViewModel
 import dev.jandoant.fuel.ui.plan.DayState
 import dev.jandoant.fuel.ui.plan.DayStates
 import dev.jandoant.fuel.ui.plan.EntryActionsHandler
+import dev.jandoant.fuel.ui.plan.CopyMealFromDialog
 import dev.jandoant.fuel.ui.plan.MoveDialog
 import dev.jandoant.fuel.ui.theme.FuelColors
 import dev.jandoant.fuel.ui.theme.FuelType
@@ -125,6 +126,7 @@ fun TodayScreen(nav: Navigator) {
     val state by vm.state.collectAsStateWithLifecycle()
     val expanded by vm.expanded.collectAsStateWithLifecycle()
     val transfer by vm.actions.transfer.collectAsStateWithLifecycle()
+    val copyFrom by vm.actions.copyFrom.collectAsStateWithLifecycle()
     val s = state ?: return Box(Modifier.fillMaxSize())
 
     // One scroll area so the plan stays reachable on short screens and in landscape.
@@ -157,6 +159,7 @@ fun TodayScreen(nav: Navigator) {
                     actions = vm.actions,
                     onAdd = { nav.go(AddFoodRoute(AddTarget.PLAN, s.today.toEpochDay(), sec.slot.id)) },
                     onCopyMeal = { vm.actions.copyMeal(sec.slot.name, sec.entries) },
+                    onCopyMealFrom = { vm.actions.copyMealFrom(s.today, sec.slot) },
                     showCheckboxes = true,
                     isLast = i == s.day.sections.lastIndex,
                 )
@@ -165,6 +168,7 @@ fun TodayScreen(nav: Navigator) {
     // Copying one entry opens the copy preview right here, over this screen (decision #65).
     var copyTarget by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = CopyTargetSaver) { androidx.compose.runtime.mutableStateOf<CopyTarget?>(null) }
     transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) { e, day, sl -> copyTarget = CopyTarget(e.id, day, sl) } }, vm.actions::dismissTransfer) }
+    copyFrom?.let { r -> CopyMealFromDialog(r, s.slots, s.today, vm.actions::observeDay, { meal, from -> vm.actions.confirmCopyFrom(r, meal, from, s.today) }, vm.actions::dismissCopyFrom) }
     copyTarget?.let { t -> CopyPreviewSheet(t, onDismiss = { copyTarget = null }, onFillIn = { id -> nav.go(dev.jandoant.fuel.ui.nav.FoodDetailRoute(id)) }) }
 }
 

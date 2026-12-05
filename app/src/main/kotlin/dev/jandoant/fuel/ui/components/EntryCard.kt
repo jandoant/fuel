@@ -17,8 +17,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -225,8 +231,10 @@ fun MealTimelineSection(
     onAdd: () -> Unit,
     showCheckboxes: Boolean,
     isLast: Boolean,
-    /** Tapping the meal icon copies every entry of this meal to another day (decision #64). */
+    /** Meal icon: copy every entry of this meal to another day (decision #64). */
     onCopyMeal: (() -> Unit)? = null,
+    /** Meal icon: copy a meal of another day into this one (decision #67). With both, the icon opens a menu. */
+    onCopyMealFrom: (() -> Unit)? = null,
 ) {
     val allDone = entries.isNotEmpty() && entries.all { it.eaten }
     val kcal = MacroNumbers.sum(entries.map { it.numbers }).kcal
@@ -240,12 +248,26 @@ fun MealTimelineSection(
         },
     ) {
         Column(Modifier.width(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val copy = onCopyMeal?.takeIf { entries.isNotEmpty() }
-            Box(
-                Modifier.size(32.dp).clip(FuelShapes.Tile).background(if (allDone) FuelColors.Accent else FuelColors.Surface, FuelShapes.Tile)
-                    .then(if (copy != null) Modifier.clickable(role = Role.Button, onClickLabel = "Copy ${slot.name} to another day", onClick = copy) else Modifier),
-                contentAlignment = Alignment.Center,
-            ) { FuelIcon(FuelIcons.forSlot(slot.id), if (allDone) "${slot.name} complete" else null, if (allDone) Color.White else FuelColors.Muted, size = 17.dp) }
+            val copyTo = onCopyMeal?.takeIf { entries.isNotEmpty() }
+            var menu by remember { mutableStateOf(false) }
+            // Both options → a small menu; only one (an empty meal can only be copied into) → straight to its dialog.
+            val (tapLabel, onTap) = when {
+                copyTo != null && onCopyMealFrom != null -> "Copy ${slot.name}" to { menu = true }
+                copyTo != null -> "Copy ${slot.name} to another day" to copyTo
+                onCopyMealFrom != null -> "Copy a meal from another day into ${slot.name}" to onCopyMealFrom
+                else -> null to null
+            }
+            Box {
+                Box(
+                    Modifier.size(32.dp).clip(FuelShapes.Tile).background(if (allDone) FuelColors.Accent else FuelColors.Surface, FuelShapes.Tile)
+                        .then(if (onTap != null) Modifier.clickable(role = Role.Button, onClickLabel = tapLabel, onClick = onTap) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) { FuelIcon(FuelIcons.forSlot(slot.id), if (allDone) "${slot.name} complete" else null, if (allDone) Color.White else FuelColors.Muted, size = 17.dp) }
+                if (copyTo != null && onCopyMealFrom != null) DropdownMenu(menu, { menu = false }, containerColor = FuelColors.Surface) {
+                    DropdownMenuItem(text = { Text("Copy ${slot.name.lowercase()} to another day", style = FuelType.Small) }, onClick = { menu = false; copyTo() })
+                    DropdownMenuItem(text = { Text("Copy a meal from another day", style = FuelType.Small) }, onClick = { menu = false; onCopyMealFrom() })
+                }
+            }
         }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

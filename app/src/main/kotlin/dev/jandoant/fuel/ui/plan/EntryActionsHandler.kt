@@ -2,6 +2,7 @@ package dev.jandoant.fuel.ui.plan
 
 import dev.jandoant.fuel.core.time.*
 import dev.jandoant.fuel.UiMessages
+import dev.jandoant.fuel.core.domain.MealSlot
 import dev.jandoant.fuel.core.domain.PlanEntry
 import dev.jandoant.fuel.core.domain.Portion
 import dev.jandoant.fuel.core.model.ServingUnit
@@ -26,6 +27,9 @@ class EntryActionsHandler(
 ) : EntryActions {
 
     val transfer = MutableStateFlow<TransferRequest?>(null)
+
+    /** "Copy a meal from another day" into a meal of the shown day (decision #67). */
+    val copyFrom = MutableStateFlow<CopyFromRequest?>(null)
 
     override fun toggleEaten(entry: PlanEntry) {
         scope.launch { plan.setEaten(entry.id, !entry.eaten) }
@@ -68,6 +72,22 @@ class EntryActionsHandler(
     /** "Copy" on a meal header: every entry of that meal (decision #64). */
     fun copyMeal(slotName: String, entries: List<PlanEntry>) {
         if (entries.isNotEmpty()) transfer.value = TransferRequest.copying(entries, slotName)
+    }
+
+    /** Meal icon → "Copy a meal from another day": pick a day and meal, its entries come into [slot] of [toDate]. */
+    fun copyMealFrom(toDate: LocalDate, slot: MealSlot) { copyFrom.value = CopyFromRequest(toDate, slot.id, slot.name) }
+
+    fun dismissCopyFrom() { copyFrom.value = null }
+
+    fun observeDay(date: LocalDate) = plan.observeDay(date)
+
+    /** Copies every entry of [meal] (from [fromDate]) into the requested meal at once, planned, with Undo. */
+    fun confirmCopyFrom(request: CopyFromRequest, meal: SourceMeal, fromDate: LocalDate, today: LocalDate) {
+        copyFrom.value = null
+        scope.launch {
+            val ids = plan.copy(meal.entries, request.toDate, request.slotId)
+            messages.show("Copied ${meal.slot.name.lowercase()} of ${dayLabel(fromDate, today).lowercase()} to ${request.slotName.lowercase()}", "Undo") { plan.deleteEntries(ids) }
+        }
     }
 
     override fun setEstimate(entry: PlanEntry, estimate: Boolean) {

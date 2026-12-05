@@ -155,6 +155,7 @@ fun PlanScreen(nav: Navigator, date: Long?) {
     val state by vm.state.collectAsStateWithLifecycle()
     val expanded by vm.expanded.collectAsStateWithLifecycle()
     val transfer by vm.actions.transfer.collectAsStateWithLifecycle()
+    val copyFrom by vm.actions.copyFrom.collectAsStateWithLifecycle()
     var copyDialog by remember { mutableStateOf(false) }
     var templateDialog by remember { mutableStateOf(false) }
     var shopping by remember { mutableStateOf(false) }
@@ -191,6 +192,7 @@ fun PlanScreen(nav: Navigator, date: Long?) {
                 slot = sec.slot, entries = sec.entries, expandedId = expanded, onExpand = vm::toggleExpanded, actions = vm.actions,
                 onAdd = { nav.go(AddFoodRoute(AddTarget.PLAN, s.selected.toEpochDay(), sec.slot.id)) },
                 onCopyMeal = { vm.actions.copyMeal(sec.slot.name, sec.entries) },
+                onCopyMealFrom = { vm.actions.copyMealFrom(s.selected, sec.slot) },
                 showCheckboxes = !s.selected.isAfter(s.today), isLast = i == s.day.sections.lastIndex,
             )
         }
@@ -206,6 +208,7 @@ fun PlanScreen(nav: Navigator, date: Long?) {
     // Copying one entry opens the copy preview right here, over this screen (decision #65).
     var copyTarget by androidx.compose.runtime.saveable.rememberSaveable(stateSaver = CopyTargetSaver) { androidx.compose.runtime.mutableStateOf<CopyTarget?>(null) }
     transfer?.let { r -> MoveDialog(r, s.slots, s.today, { d, slot -> vm.actions.confirmTransfer(r, d, slot, s.today) { e, day, sl -> copyTarget = CopyTarget(e.id, day, sl) } }, vm.actions::dismissTransfer) }
+    copyFrom?.let { r -> CopyMealFromDialog(r, s.slots, s.today, vm.actions::observeDay, { meal, from -> vm.actions.confirmCopyFrom(r, meal, from, s.today) }, vm.actions::dismissCopyFrom) }
     copyTarget?.let { t -> CopyPreviewSheet(t, onDismiss = { copyTarget = null }, onFillIn = { id -> nav.go(dev.jandoant.fuel.ui.nav.FoodDetailRoute(id)) }) }
     if (copyDialog) DatePickDialog("Copy ${dayLabel(s.selected, s.today)} to…", s.selected.plusDays(1), s.today, { d -> copyDialog = false; vm.copyDay(s.selected, s.day.entries, d) }, { copyDialog = false })
     if (templateDialog) TemplateDialog(s.recipes, s.slots, { r, slot -> templateDialog = false; vm.useTemplate(r, slot) }, { templateDialog = false })
