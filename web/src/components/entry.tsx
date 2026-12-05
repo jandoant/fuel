@@ -1,5 +1,5 @@
 import * as React from "react";
-import { ChevronDown, Copy, Dumbbell, Ellipsis, Moon, MoveRight, Plus, Sun, Sunrise, Cookie, Trash2, Waves, X } from "lucide-react";
+import { ChevronDown, Copy, CopyPlus, Dumbbell, History, Ellipsis, Moon, MoveRight, Plus, Sun, Sunrise, Cookie, Trash2, Waves, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { engine } from "@/lib/engine";
@@ -8,6 +8,7 @@ import { addDays, fmt, relativeDay } from "@/lib/format";
 import type { AmountResult, Entry, Portion, Section, Slot, Unit } from "@/lib/types";
 import { MacroText, RoundCheck } from "./fuel";
 import { CopyPreviewDialog } from "./copy-preview";
+import { CopyFromDialog } from "./copy-from";
 import { useShell } from "./shell-context";
 import { Badge } from "./ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -249,17 +250,25 @@ export function MoveDialog({
   );
 }
 
+const iconClass = (s: Section) =>
+  cn("grid size-8 shrink-0 place-items-center rounded-[12px] transition hover:ring-2 hover:ring-accent-soft active:scale-95",
+    s.complete ? "bg-accent text-white" : "bg-surface text-muted shadow-soft");
+
 /** Meal sections as a timeline (time-of-day icons turn green when every entry of the meal is eaten). */
 export function MealTimeline({ sections, date, today, slots, compact }: { sections: Section[]; date: string; today: string; slots: Slot[]; compact?: boolean }) {
   const { openAddFood } = useShell();
-  // Tapping a meal's icon copies every entry of that meal to another day and/or meal (decision #64).
+  // A meal's icon copies every entry of that meal to another day and/or meal (decision #64), or copies a meal of
+  // another day into this one (decision #67). With entries it opens a menu with both; an empty meal goes straight
+  // to "copy from".
   const [copyMeal, setCopyMeal] = React.useState<Section | null>(null);
+  const [copyFrom, setCopyFrom] = React.useState<Section | null>(null);
   return (
     <div className="flex flex-col">
       {copyMeal && (
         <MoveDialog mode="copy" entryIds={copyMeal.entries.map((e) => e.id)} date={date} slotId={copyMeal.slot.id} slots={slots}
           today={today} title={copyMeal.slot.name} onClose={() => setCopyMeal(null)} />
       )}
+      {copyFrom && <CopyFromDialog date={date} slotId={copyFrom.slot.id} slotName={copyFrom.slot.name} today={today} onClose={() => setCopyFrom(null)} />}
       {sections.map((s, i) => {
         const Icon = SLOT_ICON[s.slot.id] ?? (s.slot.isExtra ? Dumbbell : Cookie);
         const last = i === sections.length - 1;
@@ -267,14 +276,22 @@ export function MealTimeline({ sections, date, today, slots, compact }: { sectio
           <div key={s.slot.id} className="grid grid-cols-[32px_minmax(0,1fr)] gap-x-2.5">
             <div className="flex flex-col items-center">
               {s.entries.length > 0 ? (
-                <button onClick={() => setCopyMeal(s)} aria-label={`Copy ${s.slot.name} to another day`} title={`Copy ${s.slot.name} to another day`}
-                  className={cn("grid size-8 shrink-0 place-items-center rounded-[12px] transition hover:ring-2 hover:ring-accent-soft active:scale-95", s.complete ? "bg-accent text-white" : "bg-surface text-muted shadow-soft")}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button aria-label={`Copy ${s.slot.name}`} title={`Copy ${s.slot.name}`} className={iconClass(s)}>
+                      <Icon className="size-[17px]" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start">
+                    <DropdownMenuItem onSelect={() => setCopyMeal(s)}><CopyPlus /> Copy {s.slot.name.toLowerCase()} to another day</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setCopyFrom(s)}><History /> Copy a meal from another day</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <button onClick={() => setCopyFrom(s)} aria-label={`Copy a meal from another day into ${s.slot.name}`}
+                  title={`Copy a meal from another day into ${s.slot.name}`} className={iconClass(s)}>
                   <Icon className="size-[17px]" />
                 </button>
-              ) : (
-                <span className={cn("grid size-8 shrink-0 place-items-center rounded-[12px]", s.complete ? "bg-accent text-white" : "bg-surface text-muted shadow-soft")}>
-                  <Icon className="size-[17px]" />
-                </span>
               )}
               {!last && <span className={cn("mt-1 w-0.5 flex-1 rounded-full", s.complete ? "bg-accent-soft" : "bg-track")} />}
             </div>
