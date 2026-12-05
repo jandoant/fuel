@@ -40,6 +40,15 @@ class FuzzySearchTest {
 
     @Test fun `letters in order inside one word match`() = assertEquals(listOf("Chicken breast"), find("chkn"))
 
+    @Test fun `a typo in the first letter does not match the start of a longer word`() {
+        // "gurke" is one letter off "turke…" but must not find turkey (decision #66).
+        assertNull(FuzzySearch.score("gurke", "Putenbrust, ohne Haut, roh Turkey breast, skinless, raw Pute"))
+        assertNull(FuzzySearch.score("gurke", "Ground turkey (93% lean), raw"))
+        assertEquals(true, FuzzySearch.score("gurke", "Gurke, mit Schale, roh") != null)
+        // A typo later in the word still counts while typing.
+        assertEquals(true, FuzzySearch.score("gurkn", "Gurken") != null)
+    }
+
     @Test fun `short queries need an exact prefix or substring`() {
         assertNull(FuzzySearch.score("sxy", "Skyr"))
         assertEquals(emptyList(), find("xyz"))
@@ -47,7 +56,9 @@ class FuzzySearchTest {
 
     @Test fun `better matches rank first`() {
         val list = listOf("Rice cakes", "Rice", "Brown rice", "Ricotta")
-        assertEquals(listOf("Rice", "Rice cakes", "Brown rice", "Ricotta"), FuzzySearch.filter(list, "rice") { it })
+        // Ricotta is only a typo away from "rice", so it is left out next to real matches (decision #66).
+        assertEquals(listOf("Rice", "Rice cakes", "Brown rice"), FuzzySearch.filter(list, "rice") { it })
+        assertEquals(listOf("Ricotta"), FuzzySearch.filter(listOf("Ricotta", "Pasta"), "rice") { it })
         val typo = FuzzySearch.score("skyr", "Skir")!!
         val exact = FuzzySearch.score("skyr", "Skyr")!!
         assertTrue(exact > typo)

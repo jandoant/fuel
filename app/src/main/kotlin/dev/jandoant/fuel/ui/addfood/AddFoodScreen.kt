@@ -102,8 +102,14 @@ fun AddFoodScreen(nav: Navigator, route: AddFoodRoute) {
     Column(Modifier.fillMaxSize().testTag("addFood")) {
         Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SubScreenHeader("Add food", nav::back, subtitle = s?.destinationText?.let { "Adding to $it" })
-            if (query.isBlank()) BarcodeScannerBox(vm::onBarcode)
-            SearchField(query, { vm.query.value = it }, onMic = { voiceUi.startOrAsk() })
+            // Camera off until "Scan" is tapped (decisions #64, #66); typing a search turns it off again.
+            var scanning by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(query) { if (query.isNotBlank()) scanning = false }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ScanButton({ scanning = true })
+                SearchField(query, { vm.query.value = it }, onMic = { voiceUi.startOrAsk() }, modifier = Modifier.weight(1f))
+            }
+            if (scanning && query.isBlank()) BarcodeScannerBox(vm::onBarcode, onStop = { scanning = false })
             // "Other days" (copy from another day, decision #65) only when adding to a meal.
             val tabs = if (s?.allowRecipes != false) ListTab.entries else ListTab.entries - ListTab.OTHER_DAYS
             if (query.isBlank()) SegmentedTabs(tabs.map { it.label }, tabs.indexOf(s?.tab ?: ListTab.RECENT).coerceAtLeast(0), { vm.tab.value = tabs[it] })
@@ -171,15 +177,15 @@ private fun openDetail(nav: Navigator, vm: AddFoodViewModel, item: FoodItem) = w
 }
 
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, onMic: () -> Unit) {
+private fun SearchField(value: String, onChange: (String) -> Unit, onMic: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier.fillMaxWidth().height(48.dp).background(FuelColors.Surface, FuelShapes.Item).border(1.dp, FuelColors.InputBorder, FuelShapes.Item).padding(horizontal = 12.dp),
+        modifier.fillMaxWidth().height(48.dp).background(FuelColors.Surface, FuelShapes.Item).border(1.dp, FuelColors.InputBorder, FuelShapes.Item).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FuelIcon(FuelIcons.SEARCH, null, FuelColors.Muted, size = 18.dp)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text("Search Open Food Facts or your foods", style = FuelType.Body.copy(fontWeight = FontWeight.Medium, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)), color = FuelColors.Subtle, maxLines = 1)
+            if (value.isEmpty()) Text("Search foods", style = FuelType.Body.copy(fontWeight = FontWeight.Medium, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)), color = FuelColors.Subtle, maxLines = 1)
             BasicTextField(
                 value, onChange, singleLine = true,
                 textStyle = FuelType.Body.copy(color = FuelColors.Ink, fontSize = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp)),

@@ -4,8 +4,11 @@ package dev.jandoant.fuel.core.domain
  * Small, typo-tolerant search for local lists (My foods tabs). Pure Kotlin, no Android types.
  *
  * Every word of the query must match some word of the text, in any order. A word matches, best first, when:
- * it starts a word of the text; it appears inside the text; it is within a small edit distance of a word (or of a
- * word's beginning, so a typo while still typing counts); or its letters appear in order inside one word ("chkn").
+ * it starts a word of the text; it appears inside the text; it is within a small edit distance of a word (or of the
+ * beginning of such a word, so a typo while still typing counts); or its letters appear in order inside one word
+ * ("chkn"). Typo and in-order matches need the same first letter, which keeps "gurke" from matching "Turkey".
+ * When any item matches every query word exactly, as a prefix or inside the text, items that only match through a
+ * typo or letters in order are left out: they are noise next to real hits (decision #66).
  * Case, accents and umlauts are ignored ("musli" finds "Müsli", "joghurt" finds "Jogurt").
  */
 object FuzzySearch {
@@ -14,34 +17,47 @@ object FuzzySearch {
     fun <T> filter(items: List<T>, query: String, text: (T) -> String): List<T> {
         val q = words(query)
         if (q.isEmpty()) return items
-        return items.mapIndexedNotNull { i, item -> score(q, text(item))?.let { Triple(item, it, i) } }
-            .sortedWith(compareByDescending<Triple<T, Int, Int>> { it.second }.thenBy { it.third })
-            .map { it.first }
+        val hits = items.mapIndexedNotNull { i, item -> match(q, text(item))?.let { Hit(item, it, i) } }
+        val strongOnly = if (hits.any { it.match.strong }) hits.filter { it.match.strong } else hits
+        return strongOnly.sortedWith(compareByDescending<Hit<T>> { it.match.total }.thenBy { it.index }).map { it.item }
     }
 
-    /** Match score of [query] against [text], or null when it does not match. Higher is better. */
-    fun score(query: String, text: String): Int? = score(words(query), text)
+    private class Hit<T>(val item: T, val match: Match, val index: Int)
 
-    private fun score(queryWords: List<String>, text: String): Int? {
-        if (queryWords.isEmpty()) return 0
+    /** [total] ranks; [strong] = every query word matched exactly, as a prefix or inside the text (no typo). */
+    private class Match(val total: Int, val strong: Boolean)
+
+    /** Match score of [query] against [text], or null when it does not match. Higher is better. */
+    fun score(query: String, text: String): Int? = match(words(query), text)?.total
+
+    private fun match(queryWords: List<String>, text: String): Match? {
+        if (queryWords.isEmpty()) return Match(0, true)
         val textWords = words(text)
         if (textWords.isEmpty()) return null
         val joined = textWords.joinToString(" ")
         var total = 0
-        for (q in queryWords) total += wordScore(q, textWords, joined) ?: return null
+        var weakest = Int.MAX_VALUE
+        for (q in queryWords) {
+            val s = wordScore(q, textWords, joined) ?: return null
+            total += s
+            weakest = minOf(weakest, s)
+        }
         // A text that is, or starts with, the query as typed ranks first.
         val typed = queryWords.joinToString(" ")
         if (joined == typed) total += 50 else if (joined.startsWith(typed)) total += 20
-        return total
+        return Match(total, weakest >= SUBSTRING)
     }
+
+    private const val SUBSTRING = 70
 
     private fun wordScore(q: String, textWords: List<String>, joined: String): Int? {
         if (textWords.any { it == q }) return 110
         if (textWords.any { it.startsWith(q) }) return 100
-        if (joined.contains(q)) return 70
+        if (joined.contains(q)) return SUBSTRING
         val allowed = allowedTypos(q.length)
-        if (allowed > 0) {
-            val d = textWords.minOf { w -> minOf(distance(q, w), distance(q, w.take(q.length))) }
+        val sameStart = textWords.filter { it.first() == q.first() }
+        if (allowed > 0 && sameStart.isNotEmpty()) {
+            val d = sameStart.minOf { w -> minOf(distance(q, w), distance(q, w.take(q.length))) }
             if (d <= allowed) return 50 - 10 * d
         }
         if (q.length >= 3 && textWords.any { it.first() == q.first() && isSubsequence(q, it) }) return 20
