@@ -40,6 +40,15 @@ class FuzzySearchTest {
 
     @Test fun `letters in order inside one word match`() = assertEquals(listOf("Chicken breast"), find("chkn"))
 
+    @Test fun `a typo in the first letter does not match the start of a longer word`() {
+        // "gurke" is one letter off "turke…" but must not find turkey (decision #66).
+        assertNull(FuzzySearch.score("gurke", "Putenbrust, ohne Haut, roh Turkey breast, skinless, raw Pute"))
+        assertNull(FuzzySearch.score("gurke", "Ground turkey (93% lean), raw"))
+        assertEquals(true, FuzzySearch.score("gurke", "Gurke, mit Schale, roh") != null)
+        // A typo later in the word still counts while typing.
+        assertEquals(true, FuzzySearch.score("gurkn", "Gurken") != null)
+    }
+
     @Test fun `short queries need an exact prefix or substring`() {
         assertNull(FuzzySearch.score("sxy", "Skyr"))
         assertEquals(emptyList(), find("xyz"))

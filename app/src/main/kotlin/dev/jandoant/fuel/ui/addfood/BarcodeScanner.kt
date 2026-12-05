@@ -27,7 +27,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,52 +47,50 @@ import com.google.mlkit.vision.barcode.common.Barcode
 import dev.jandoant.fuel.ui.components.FuelIcon
 import dev.jandoant.fuel.ui.components.FuelIcons
 import dev.jandoant.fuel.ui.theme.FuelColors
+import dev.jandoant.fuel.ui.theme.FuelShapes
 import dev.jandoant.fuel.ui.theme.FuelType
 
-/** Barcode scanner box (Add food): CameraX preview + on-device ML Kit, flashlight toggle. */
+/**
+ * "Scan" button left of the search field (decision #66): barcode icon and "Scan". It asks for the camera permission
+ * the first time; [onStart] turns the scanner on.
+ */
 @Composable
-fun BarcodeScannerBox(onCode: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ScanButton(onStart: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
-    // The camera stays off until asked for (decision #64): most adds come from Recent or search.
-    var active by rememberSaveable { mutableStateOf(false) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> granted = ok; active = ok }
-    var torch by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(if (granted && active) 22.dp else 16.dp)
-    val start = { if (granted) active = true else launcher.launch(Manifest.permission.CAMERA) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) onStart() }
+    val granted = { ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED }
+    Row(
+        modifier.height(48.dp).clip(FuelShapes.Item).background(FuelColors.Camera)
+            .clickable(role = Role.Button) { if (granted()) onStart() else launcher.launch(Manifest.permission.CAMERA) }
+            .semantics { contentDescription = "Scan a barcode" }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FuelIcon(FuelIcons.BARCODE, null, Color.White, size = 20.dp)
+        Text("Scan", style = FuelType.BodyStrong, color = Color.White, modifier = Modifier.padding(start = 6.dp))
+    }
+}
 
-    if (!(granted && active)) {
-        // Compact "Scan barcode" row instead of an empty camera box.
-        Row(
-            modifier.fillMaxWidth().height(52.dp).clip(shape).background(FuelColors.Camera)
-                .clickable(role = Role.Button, onClick = start).padding(horizontal = 14.dp)
-                .semantics { contentDescription = if (granted) "Scan a barcode" else "Allow the camera and scan a barcode" },
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            FuelIcon(FuelIcons.BARCODE, null, Color.White, size = 24.dp)
-            Text(
-                if (granted) "Scan a barcode" else "Scan a barcode (allows the camera)",
-                style = FuelType.Small, color = Color(0xFFE8E2DA), modifier = Modifier.padding(start = 12.dp),
-            )
+/** Barcode scanner box (Add food): CameraX preview + on-device ML Kit, flashlight toggle, X to stop. */
+@Composable
+fun BarcodeScannerBox(onCode: (String) -> Unit, onStop: () -> Unit, modifier: Modifier = Modifier) {
+    var torch by remember { mutableStateOf(false) }
+    Box(modifier.fillMaxWidth().height(236.dp).clip(RoundedCornerShape(22.dp)).background(FuelColors.Camera), contentAlignment = Alignment.Center) {
+        CameraPreview(onCode, torch)
+        Box(Modifier.size(240.dp, 120.dp).border(2.dp, Color.White, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF7FD8A9)))
         }
-    } else Box(modifier.fillMaxWidth().height(236.dp).clip(shape).background(FuelColors.Camera), contentAlignment = Alignment.Center) {
-        run {
-            CameraPreview(onCode, torch)
-            Box(Modifier.size(240.dp, 120.dp).border(2.dp, Color.White, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxWidth().height(2.dp).background(Color(0xFF7FD8A9)))
-            }
-            Text("Point the camera at a barcode", style = FuelType.Small, color = Color(0xFFE8E2DA), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(10.dp).size(44.dp).clip(CircleShape).background(if (torch) FuelColors.Accent else Color(0xFF4A443E))
-                    .clickable(role = Role.Switch) { torch = !torch }.semantics { contentDescription = "Toggle flashlight" },
-                contentAlignment = Alignment.Center,
-            ) { FuelIcon(FuelIcons.FLASH, null, Color.White) }
-            Box(
-                Modifier.align(Alignment.TopStart).padding(10.dp).size(44.dp).clip(CircleShape).background(Color(0xFF4A443E))
-                    .clickable(role = Role.Button) { active = false; torch = false }.semantics { contentDescription = "Stop scanning" },
-                contentAlignment = Alignment.Center,
-            ) { FuelIcon(FuelIcons.CLOSE, null, Color.White, size = 18.dp) }
-        }
+        Text("Point the camera at a barcode", style = FuelType.Small, color = Color(0xFFE8E2DA), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(10.dp).size(44.dp).clip(CircleShape).background(if (torch) FuelColors.Accent else Color(0xFF4A443E))
+                .clickable(role = Role.Switch) { torch = !torch }.semantics { contentDescription = "Toggle flashlight" },
+            contentAlignment = Alignment.Center,
+        ) { FuelIcon(FuelIcons.FLASH, null, Color.White) }
+        Box(
+            Modifier.align(Alignment.TopStart).padding(10.dp).size(44.dp).clip(CircleShape).background(Color(0xFF4A443E))
+                .clickable(role = Role.Button) { torch = false; onStop() }.semantics { contentDescription = "Stop scanning" },
+            contentAlignment = Alignment.Center,
+        ) { FuelIcon(FuelIcons.CLOSE, null, Color.White, size = 18.dp) }
     }
 }
 
