@@ -56,7 +56,9 @@ class FuzzySearchTest {
 
     @Test fun `better matches rank first`() {
         val list = listOf("Rice cakes", "Rice", "Brown rice", "Ricotta")
-        assertEquals(listOf("Rice", "Rice cakes", "Brown rice", "Ricotta"), FuzzySearch.filter(list, "rice") { it })
+        // Ricotta is only a typo away from "rice", so it is left out next to real matches (decision #66).
+        assertEquals(listOf("Rice", "Rice cakes", "Brown rice"), FuzzySearch.filter(list, "rice") { it })
+        assertEquals(listOf("Ricotta"), FuzzySearch.filter(listOf("Ricotta", "Pasta"), "rice") { it })
         val typo = FuzzySearch.score("skyr", "Skir")!!
         val exact = FuzzySearch.score("skyr", "Skyr")!!
         assertTrue(exact > typo)
