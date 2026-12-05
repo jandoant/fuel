@@ -9,7 +9,7 @@ import { addDays, fmt, relativeDay, signed } from "@/lib/format";
 import { offProduct, offSearch } from "@/lib/off";
 import { useVoice } from "@/lib/voice";
 import type { Day, Entry, Food, FoodDetail, ListItem, Numbers, OffItem, PortionDraft, Recipe, SettingsView, Slot, Summary, VoiceItem } from "@/lib/types";
-import { MACROS, MacroText, StatusChip } from "./fuel";
+import { Legend, MACROS, MacroText, StatusChip } from "./fuel";
 import { AmountStepper } from "./entry";
 import { ValueIssues } from "./value-check";
 import { CopyPreviewDialog } from "./copy-preview";
@@ -597,16 +597,27 @@ export function Effect({ date, portions }: { date: string; portions: PortionDraf
   const version = useStore((s) => s.version);
   const e = React.useMemo(() => engine.query<{ before: Summary; after: Summary; added: Numbers }>("effect", { date, portions }), [date, JSON.stringify(portions), version]);
   const rows = [
-    { name: "Calories", color: "var(--color-ink)", before: e.before.calories.planned, after: e.after.calories.planned, status: e.after.calories.status, unit: "kcal", goal: e.after.calories.zone ? `${fmt(e.after.calories.zone.low)}–${fmt(e.after.calories.zone.high)}` : null },
+    (() => {
+      const z = e.after.calories.zone, after = e.after.calories.planned;
+      return { name: "Calories", color: "var(--color-ink)", band: "var(--color-check)", before: e.before.calories.planned, after, status: e.after.calories.status, unit: "kcal",
+        goal: z ? `${fmt(z.low)}–${fmt(z.high)}` : null, lo: z?.low ?? null, hi: z?.high ?? null, max: Math.max((z?.high ?? after) * 1.3, after * 1.05, 1) };
+    })(),
     ...MACROS.map((m) => {
       const k = m.key as "protein" | "fat" | "carbs" | "fiber";
-      return { name: m.name, color: m.color, before: e.before[k].planned, after: e.after[k].planned, status: e.after[k].status, unit: "g", goal: e.after[k].range?.text ?? null };
+      const r = e.after[k].range, after = e.after[k].planned;
+      // Bar scale as on the phone (Charts.kt scaleMax), widened so a value past the goal still fits.
+      const base = r == null ? after * 1.3 : r.max == null ? r.min * 1.6 : r.max * 1.3;
+      return { name: m.name, color: m.color, band: m.soft, before: e.before[k].planned, after, status: e.after[k].status, unit: "g",
+        goal: r?.text ?? null, lo: r?.min ?? null, hi: r?.max ?? null, max: Math.max(base, after * 1.05, 1) };
     }),
   ];
   return (
     <div className="rounded-[16px] border border-line p-3">
-      <div className="mb-2 flex items-center gap-1.5 text-[12px] font-extrabold"><Sparkles className="size-3.5 text-accent" /> Effect on {relativeDay(date, today).toLowerCase()}'s plan</div>
-      <div className="flex flex-col gap-1.5">
+      <div className="mb-2 flex items-center gap-1.5 text-[12px] font-extrabold">
+        <Sparkles className="size-3.5 text-accent" /> <span className="flex-1">Effect on {relativeDay(date, today).toLowerCase()}'s plan</span>
+        <Legend items={[{ color: "var(--color-check)", label: "planned" }, { color: "var(--color-ink)", label: "this food" }]} />
+      </div>
+      <div className="flex flex-col gap-2">
         {rows.map((r) => (
           <div key={r.name} className="grid grid-cols-[72px_minmax(0,1fr)_auto] items-center gap-2 text-[12px]">
             <span className="font-extrabold" style={{ color: r.color }}>{r.name}</span>
@@ -616,9 +627,23 @@ export function Effect({ date, portions }: { date: string; portions: PortionDraf
               {r.after !== r.before && <span className="text-subtle"> ({signed(r.after - r.before)})</span>}
             </span>
             <StatusChip status={r.status} />
+            <EffectBar className="col-start-2 col-end-4" {...r} />
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** One row's bar in "Effect on the day" (phone: AddFoodScreen.kt EffectBar): already planned soft, this food solid on top, goal zone hatched. */
+function EffectBar({ before, after, lo, hi, max, color, band, className }: { before: number; after: number; lo: number | null; hi: number | null; max: number; color: string; band: string; className?: string }) {
+  const pct = (v: number) => Math.max(0, Math.min(100, (v / max) * 100));
+  const b = pct(before), a = pct(after);
+  return (
+    <div aria-hidden className={cn("relative h-2 overflow-hidden rounded-full bg-track", className)}>
+      <div className="absolute inset-y-0 left-0" style={{ width: `${Math.min(a, b)}%`, background: band }} />
+      {a > b && <div className="absolute inset-y-0" style={{ left: `${b}%`, width: `${a - b}%`, background: color }} />}
+      {lo != null && <div className="hatch absolute inset-y-0" style={{ left: `${pct(lo)}%`, width: `${(hi != null ? pct(hi) : 100) - pct(lo)}%` }} />}
     </div>
   );
 }
